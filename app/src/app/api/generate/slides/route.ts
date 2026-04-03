@@ -8,6 +8,7 @@ import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
 import { DEFAULT_MODEL } from "@/lib/models";
 import { getSkillBySlug } from "@/lib/skills";
+import { normalizeLocale, slidesLanguageRule } from "@/lib/ai-locale-prompt";
 
 export async function POST(req: Request) {
   const body = await req.json();
@@ -18,6 +19,7 @@ export async function POST(req: Request) {
     slideCount = 8,
     userModel,
     plan = "free",
+    locale: rawLocale,
   }: {
     skillSlug: string;
     topic?: string;
@@ -25,9 +27,11 @@ export async function POST(req: Request) {
     slideCount?: number;
     userModel?: string;
     plan?: string;
+    locale?: string;
   } = body;
 
-  const skill = getSkillBySlug(skillSlug);
+  const locale = normalizeLocale(rawLocale);
+  const skill = getSkillBySlug(skillSlug, locale);
   if (!skill) {
     return new Response("Skill not found", { status: 404 });
   }
@@ -59,7 +63,7 @@ Rules:
 - Use "twoColumn" for comparisons
 - Include 1 "quiz" slide near the end with a question
 - Content should be concise — bullet points, not paragraphs
-- Use the same language as the topic/context. If Chinese, write in Chinese.
+- ${slidesLanguageRule(locale)}
 - Include code examples or formulas where relevant`;
 
   try {

@@ -19,7 +19,7 @@
 - Next.js 16 + TypeScript + Tailwind CSS
 - Supabase Auth + PostgreSQL
 - OpenAI API (Chat Completions; default base `https://api.openai.com/v1`)
-- next-intl (i18n: en, zh, ja)
+- next-intl (i18n: en, zh, ja, pt)
 - Vercel 部署
 
 ## Payment System

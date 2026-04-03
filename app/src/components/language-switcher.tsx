@@ -9,12 +9,14 @@ const LOCALE_LABELS: Record<string, string> = {
   en: "EN",
   zh: "中",
   ja: "日",
+  pt: "PT",
 };
 
 const LOCALE_NAMES: Record<string, string> = {
   en: "English",
   zh: "中文",
   ja: "日本語",
+  pt: "Português",
 };
 
 export function LanguageSwitcher() {
@@ -35,7 +37,7 @@ export function LanguageSwitcher() {
   }, []);
 
   const switchLocale = (newLocale: string) => {
-    router.replace(pathname, { locale: newLocale as "en" | "zh" | "ja" });
+    router.replace(pathname, { locale: newLocale as (typeof routing.locales)[number] });
     setOpen(false);
   };
 
@@ -52,7 +54,7 @@ export function LanguageSwitcher() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-50 w-28 rounded-lg border border-border bg-popover p-1 shadow-lg">
+        <div className="absolute right-0 top-full mt-1 z-50 min-w-[7rem] w-max rounded-lg border border-border bg-popover p-1 shadow-lg">
           {routing.locales.map((loc) => (
             <button
               key={loc}

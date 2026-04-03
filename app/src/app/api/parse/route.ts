@@ -7,12 +7,14 @@ import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
 import { DEFAULT_MODEL } from "@/lib/models";
+import { normalizeLocale, outlineLanguageRule } from "@/lib/ai-locale-prompt";
 
 export async function POST(req: Request) {
   const formData = await req.formData();
   const file = formData.get("file") as File;
   const userModel = formData.get("userModel") as string | null;
   const plan = (formData.get("plan") as string) || "free";
+  const locale = normalizeLocale(formData.get("locale") as string | null);
 
   if (!file) {
     return Response.json({ error: "No file provided" }, { status: 400 });
@@ -84,7 +86,7 @@ Respond ONLY with valid JSON (no markdown):
   "suggestedKPs": ["knowledge point 1", "knowledge point 2"]
 }
 
-Use the same language as the document content.`,
+${outlineLanguageRule(locale)}`,
       maxOutputTokens: 2000,
     });
 

@@ -8,6 +8,7 @@ import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
 import { DEFAULT_MODEL } from "@/lib/models";
 import { getSkillBySlug } from "@/lib/skills";
+import { normalizeLocale, simulationUiLanguageRule } from "@/lib/ai-locale-prompt";
 
 export async function POST(req: Request) {
   const body = await req.json();
@@ -17,15 +18,18 @@ export async function POST(req: Request) {
     learningObjective,
     userModel,
     plan = "free",
+    locale: rawLocale,
   }: {
     skillSlug: string;
     topic?: string;
     learningObjective?: string;
     userModel?: string;
     plan?: string;
+    locale?: string;
   } = body;
 
-  const skill = getSkillBySlug(skillSlug);
+  const locale = normalizeLocale(rawLocale);
+  const skill = getSkillBySlug(skillSlug, locale);
   if (!skill) {
     return new Response("Skill not found", { status: 404 });
   }
@@ -44,6 +48,7 @@ Requirements:
 - Must be interactive (user can click, drag, input, etc.)
 - Must teach a concept through hands-on exploration
 - Include a brief instruction panel explaining what to do
+- ${simulationUiLanguageRule(locale)}
 - Use modern CSS (flexbox, grid, gradients, animations)
 - Dark theme preferred (bg: #1a1a2e, text: #eee)
 - Canvas-based visualization if appropriate

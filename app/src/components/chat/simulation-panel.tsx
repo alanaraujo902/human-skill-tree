@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 
 export function SimulationPanel({
   html,
@@ -83,6 +83,7 @@ export function GenerateSimulationButton({
   onGenerated: (html: string, topic: string) => void;
 }) {
   const t = useTranslations("simulation");
+  const locale = useLocale();
   const [loading, setLoading] = useState(false);
 
   const handleGenerate = useCallback(async () => {
@@ -91,7 +92,7 @@ export function GenerateSimulationButton({
       const res = await fetch("/api/generate/simulation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ skillSlug, topic, userModel: model }),
+        body: JSON.stringify({ skillSlug, topic, userModel: model, locale }),
       });
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
@@ -103,7 +104,7 @@ export function GenerateSimulationButton({
     } finally {
       setLoading(false);
     }
-  }, [skillSlug, topic, model, onGenerated]);
+  }, [skillSlug, topic, model, locale, onGenerated]);
 
   return (
     <button

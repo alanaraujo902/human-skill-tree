@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
+import { routing } from "@/i18n/routing";
 import { getSkillBySlug, getAllSlugs } from "@/lib/skills";
 import { ChatContainer } from "@/components/chat/chat-container";
 import { ChatErrorBoundary } from "@/components/chat/chat-error-boundary";
 
 export function generateStaticParams() {
   const slugs = getAllSlugs();
-  const locales = ["en", "zh", "ja"];
   return slugs.flatMap((slug) =>
-    locales.map((locale) => ({ slug, locale }))
+    routing.locales.map((locale) => ({ slug, locale }))
   );
 }
 

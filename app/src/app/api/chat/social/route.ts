@@ -1,5 +1,6 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
+import { normalizeLocale, socialLanguageInstruction } from "@/lib/ai-locale-prompt";
 import { resolveModel } from "@/lib/model-router";
 import { DEFAULT_MODEL } from "@/lib/models";
 
@@ -17,12 +18,15 @@ export async function POST(req: Request) {
     tutorTeam,
     sessionSummary,
     storyBackground,
+    locale: rawLocale,
   }: {
     skillSlug: string;
     tutorTeam: TutorInfo[];
     sessionSummary: string;
     storyBackground?: string;
+    locale?: string;
   } = body;
+  const locale = normalizeLocale(rawLocale);
 
   if (!skillSlug || !tutorTeam || tutorTeam.length === 0 || !sessionSummary) {
     return Response.json({ error: "Missing required fields" }, { status: 400 });
@@ -64,7 +68,7 @@ Respond ONLY with valid JSON, no markdown code blocks:
   }
 }
 
-Use the same language as the session summary. If the summary is in Chinese, write in Chinese.`;
+${socialLanguageInstruction(locale)}`;
 
   try {
     const result = await generateText({

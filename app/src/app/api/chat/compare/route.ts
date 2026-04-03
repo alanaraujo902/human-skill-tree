@@ -1,5 +1,6 @@
 import { generateText } from "ai";
 import { getSkillBySlug } from "@/lib/skills";
+import { normalizeLocale, responseLanguageShortInstruction } from "@/lib/ai-locale-prompt";
 import {
   getTutorByKey,
   buildTutorPrompt,
@@ -10,18 +11,20 @@ import { DEFAULT_MODEL } from "@/lib/models";
 
 export async function POST(req: Request) {
   const body = await req.json();
-  const { question, tutorKeys, skillSlug, model } = body as {
+  const { question, tutorKeys, skillSlug, model, locale: rawLocale } = body as {
     question: string;
     tutorKeys: string[];
     skillSlug: string;
     model?: string;
+    locale?: string;
   };
+  const locale = normalizeLocale(rawLocale);
 
   if (!question || !tutorKeys?.length || !skillSlug) {
     return new Response("Missing required fields", { status: 400 });
   }
 
-  const skill = getSkillBySlug(skillSlug);
+  const skill = getSkillBySlug(skillSlug, locale);
   if (!skill) {
     return new Response("Skill not found", { status: 404 });
   }
@@ -42,7 +45,7 @@ export async function POST(req: Request) {
       "## Instructions",
       skill.instructions,
       "",
-      "Respond in the same language the user uses.",
+      responseLanguageShortInstruction(locale),
       "Use Markdown formatting. Keep response concise (under 300 words).",
       "Do NOT include any hidden HTML comment tags (no <!--KP:-->, <!--TAUGHT:-->, etc).",
     ];

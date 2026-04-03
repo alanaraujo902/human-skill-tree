@@ -26,6 +26,7 @@ setInterval(() => {
 import { streamText, convertToModelMessages, UIMessage } from "ai";
 import { openai } from "@/lib/openai-client";
 import { getSkillBySlug } from "@/lib/skills";
+import { normalizeLocale, responseLanguageSystemLines } from "@/lib/ai-locale-prompt";
 import { getPersonaPrompt } from "@/lib/personas";
 import {
   getTutorByKey,
@@ -200,8 +201,9 @@ export async function POST(req: Request) {
   const tutorKey: string | undefined = body.tutorKey;
   const storyContext: string | undefined = body.storyContext;
   const crossTutorMemory: string | undefined = body.crossTutorMemory;
+  const locale = normalizeLocale(body.locale);
 
-  const skill = getSkillBySlug(skillSlug);
+  const skill = getSkillBySlug(skillSlug, locale);
   if (!skill) {
     return new Response("Skill not found", { status: 404 });
   }
@@ -261,7 +263,7 @@ export async function POST(req: Request) {
   parts.push("## Instructions");
   parts.push(skill.instructions);
   parts.push("");
-  parts.push("Respond in the same language the user uses. If the user writes in Chinese, respond in Chinese. If in English, respond in English.");
+  parts.push(...responseLanguageSystemLines(locale));
   parts.push("Use Markdown formatting in your responses for better readability.");
   parts.push("");
 

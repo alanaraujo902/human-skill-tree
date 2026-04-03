@@ -33,7 +33,7 @@ import { autoReadMessage } from "./tts-button";
 import { AutoReadToggle } from "./tts-button";
 import { parseWhiteboardTags, type WhiteboardItem } from "@/lib/whiteboard-parser";
 import { parseSlideTags, type Slide, saveSlideSet } from "@/lib/slide-generator";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { getTutorByKey, getTutorMode, getActiveTutorKey, setActiveTutorKey, setTutorMode, PRESET_TUTORS } from "@/lib/tutors";
 import { getActiveStoryPrompt } from "@/lib/story-backgrounds";
 import {
@@ -66,6 +66,9 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const [model, setModel] = useState(DEFAULT_MODEL);
   const tShare = useTranslations("share");
   const tCompare = useTranslations("compare");
+  const locale = useLocale();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
 
   // Sync model from localStorage after hydration to avoid SSR mismatch
   useEffect(() => {
@@ -122,8 +125,28 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   }, [skill.slug]);
 
   const transport = useMemo(
-    () => new DefaultChatTransport({ api: "/api/chat" }),
-    []
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        body: { skillSlug: skill.slug },
+        prepareSendMessagesRequest: ({
+          body,
+          messages,
+          id,
+          trigger,
+          messageId,
+        }) => ({
+          body: {
+            ...body,
+            messages,
+            id,
+            trigger,
+            messageId,
+            locale: localeRef.current,
+          },
+        }),
+      }),
+    [skill.slug]
   );
 
   const { messages, sendMessage, stop, status, clearError, setMessages } = useChat({
@@ -230,7 +253,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       const cleanText = text
         .replace(/<!--[\s\S]*?-->/g, "")
         .trim();
-      autoReadMessage(cleanText);
+      autoReadMessage(cleanText, locale);
 
       // Parse whiteboard content
       const wbItems = parseWhiteboardTags(text);
@@ -266,7 +289,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
     if (!sessionId) setSessionId(newId);
 
     setMemoryRefreshKey((k) => k + 1);
-  }, [status, messages, skill.slug, sessionId]);
+  }, [status, messages, skill.slug, sessionId, locale]);
 
   // Trigger social content generation (group chat + diary) in background
   const triggerSocialGen = useCallback(async () => {
@@ -304,6 +327,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           tutorTeam,
           sessionSummary: summary,
           storyBackground: getActiveStoryPrompt() || undefined,
+          locale,
         }),
       });
       if (!res.ok) return;
@@ -326,7 +350,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
     } catch {
       // Silently fail — social content is non-critical
     }
-  }, [skill.slug, messages]);
+  }, [skill.slug, messages, locale]);
 
   // Auto-trigger social gen when user seems to be done (5s after last assistant message)
   useEffect(() => {
@@ -360,6 +384,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       {
         body: {
           skillSlug: skill.slug,
+          locale,
           persona: personaRef.current,
           customPrompt: customPromptRef.current,
           model: modelRef.current,
@@ -370,7 +395,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       }
     );
     setMemoryRefreshKey((k) => k + 1);
-  }, [skill.slug, sendMessage]);
+  }, [skill.slug, locale, sendMessage]);
 
   const handleCompareSubmit = useCallback(async (question: string, tutorKeys: string[]) => {
     setCompareLoading(true);
@@ -383,6 +408,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           tutorKeys,
           skillSlug: skill.slug,
           model: modelRef.current,
+          locale,
         }),
       });
       if (!res.ok) throw new Error("Compare failed");
@@ -393,7 +419,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
     } finally {
       setCompareLoading(false);
     }
-  }, [skill.slug]);
+  }, [skill.slug, locale]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -422,6 +448,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       {
         body: {
           skillSlug: skill.slug,
+          locale,
           persona: personaRef.current,
           customPrompt: customPromptRef.current,
           model: modelRef.current,
@@ -490,7 +517,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
               const res = await fetch("/api/generate/slides", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current }),
+                body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current, locale }),
               });
               if (!res.ok) throw new Error("Failed");
               const data = await res.json();
@@ -516,7 +543,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
               const res = await fetch("/api/generate/simulation", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current }),
+                body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current, locale }),
               });
               if (!res.ok) {
                 const err = await res.json().catch(() => ({}));
@@ -743,7 +770,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
                       const res = await fetch("/api/generate/slides", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current }),
+                        body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current, locale }),
                       });
                       if (!res.ok) throw new Error("Failed");
                       const data = await res.json();
