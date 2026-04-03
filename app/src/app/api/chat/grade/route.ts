@@ -6,6 +6,7 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
+import { DEFAULT_MODEL } from "@/lib/models";
 
 export async function POST(req: Request) {
   const body = await req.json();
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Missing required fields" }, { status: 400 });
   }
 
-  const model = resolveModel("generation", userModel || "deepseek/deepseek-v3.2", plan);
+  const model = resolveModel("generation", userModel || DEFAULT_MODEL, plan);
 
   try {
     const result = await generateText({

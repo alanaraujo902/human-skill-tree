@@ -1,6 +1,7 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
+import { DEFAULT_MODEL } from "@/lib/models";
 
 interface TutorInfo {
   key: string;
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   }
 
   // Use a cheap/fast model via model router
-  const socialModel = resolveModel("generation", "deepseek/deepseek-v3.2", "free");
+  const socialModel = resolveModel("generation", DEFAULT_MODEL, "free");
 
   const tutorDescriptions = tutorTeam
     .map((t) => `- ${t.name} (${t.emoji}): ${t.personality.slice(0, 80)}`)

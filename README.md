@@ -350,7 +350,7 @@ A full-featured AI learning platform built with Next.js 16 + Vercel AI SDK + Sup
 
 ```
 Next.js 16 · TypeScript · Tailwind CSS v4 · shadcn/ui · React Flow
-Vercel AI SDK v6 · OpenRouter (18 models) · Supabase Auth + PostgreSQL
+Vercel AI SDK v6 · OpenAI API · Supabase Auth + PostgreSQL
 Mermaid · KaTeX · pptxgenjs · next-intl · next-themes
 ```
 

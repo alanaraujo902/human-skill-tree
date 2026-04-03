@@ -23,8 +23,8 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000);
 
-import { createOpenAI } from "@ai-sdk/openai";
 import { streamText, convertToModelMessages, UIMessage } from "ai";
+import { openai } from "@/lib/openai-client";
 import { getSkillBySlug } from "@/lib/skills";
 import { getPersonaPrompt } from "@/lib/personas";
 import {
@@ -45,7 +45,7 @@ const PLAN_LIMITS: Record<string, number> = {
 };
 
 // Model access by plan — uses definitions from models.ts
-import { getAccessibleModelIds } from "@/lib/models";
+import { DEFAULT_MODEL, getAccessibleModelIds } from "@/lib/models";
 
 // Admin emails (bypass all limits)
 const ADMIN_EMAILS = (process.env.NEXT_PUBLIC_ADMIN_EMAILS ?? "")
@@ -79,87 +79,24 @@ async function getAuthUser() {
   }
 }
 
-/**
- * Auto-detect proxy: env vars → Windows system proxy (registry)
- * No manual config needed — automatically picks up system/Clash/V2Ray proxy.
- */
-function detectProxyUrl(): string | null {
-  // 1. Check environment variables (set by some proxy tools or manually)
-  const envProxy =
-    process.env.HTTPS_PROXY ||
-    process.env.HTTP_PROXY ||
-    process.env.ALL_PROXY ||
-    process.env.https_proxy ||
-    process.env.http_proxy ||
-    process.env.all_proxy;
-  if (envProxy) return envProxy;
-
-  // 2. On Windows, read system proxy from registry
-  if (process.platform === "win32") {
-    try {
-      const { execSync } = require("child_process");
-      const regOutput = execSync(
-        'reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable',
-        { encoding: "utf-8", timeout: 3000 }
-      );
-      const enableMatch = regOutput.match(/ProxyEnable\s+REG_DWORD\s+0x(\d+)/);
-      if (enableMatch && parseInt(enableMatch[1], 16) === 1) {
-        const serverOutput = execSync(
-          'reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyServer',
-          { encoding: "utf-8", timeout: 3000 }
-        );
-        const serverMatch = serverOutput.match(/ProxyServer\s+REG_SZ\s+(.+)/);
-        if (serverMatch) {
-          let server = serverMatch[1].trim();
-          // Handle format "http=host:port;https=host:port" → pick https or first
-          if (server.includes("=")) {
-            const parts = server.split(";");
-            const httpsPart = parts.find((p: string) => p.startsWith("https="));
-            const httpPart = parts.find((p: string) => p.startsWith("http="));
-            server = (httpsPart || httpPart || parts[0]).split("=")[1];
-          }
-          if (!server.startsWith("http")) server = `http://${server}`;
-          console.log(`[Proxy] Auto-detected system proxy: ${server}`);
-          return server;
-        }
-      }
-    } catch {
-      // Registry read failed, continue without proxy
-    }
-  }
-
-  return null;
-}
-
-function createProxyFetch(): typeof globalThis.fetch | undefined {
-  const proxyUrl = detectProxyUrl();
-  if (!proxyUrl) return undefined;
-
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { ProxyAgent } = require("undici");
-    const dispatcher = new ProxyAgent(proxyUrl);
-    return ((url: string | URL | Request, init?: RequestInit) => {
-      return globalThis.fetch(url, { ...init, dispatcher } as RequestInit);
-    }) as typeof globalThis.fetch;
-  } catch {
-    console.warn("[Proxy] undici not available, proxy ignored");
-    return undefined;
-  }
-}
-
-const proxyFetch = createProxyFetch();
-
-const openai = createOpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  baseURL: process.env.OPENAI_BASE_URL,
-  ...(proxyFetch ? { fetch: proxyFetch } : {}),
-});
-
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown";
   if (!checkRateLimit(ip)) {
     return new Response("Too many requests. Please wait a moment.", { status: 429 });
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    console.error(
+      "[chat] OPENAI_API_KEY is missing. Use app/.env.local (not the repo root) and restart `npm run dev`."
+    );
+    return new Response(
+      JSON.stringify({
+        error:
+          "AI API key is not configured. Set OPENAI_API_KEY in app/.env.local (same folder as package.json), then restart the dev server.",
+      }),
+      { status: 503, headers: { "Content-Type": "application/json" } }
+    );
   }
 
   // Auth & usage check (only when Supabase is configured)
@@ -393,7 +330,9 @@ export async function POST(req: Request) {
   const modelMessages = await convertToModelMessages(messages);
 
   const result = streamText({
-    model: openai.chat(requestModel || process.env.OPENAI_MODEL || "deepseek/deepseek-chat-v3-0324"),
+    model: openai.chat(
+      requestModel || process.env.OPENAI_MODEL?.trim() || DEFAULT_MODEL
+    ),
     system: systemPrompt,
     messages: modelMessages,
   });

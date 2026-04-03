@@ -6,6 +6,7 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
+import { DEFAULT_MODEL } from "@/lib/models";
 import { getSkillBySlug } from "@/lib/skills";
 
 export async function POST(req: Request) {
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
     return new Response("Skill not found", { status: 404 });
   }
 
-  const model = resolveModel("teaching", userModel || "deepseek/deepseek-v3.2", plan);
+  const model = resolveModel("teaching", userModel || DEFAULT_MODEL, plan);
 
   const milestonesStr = milestones
     .map((m, i) => `${i === currentMilestone ? "→ " : "  "}${i + 1}. [${m.status.toUpperCase()}] ${m.title}: ${m.description}`)

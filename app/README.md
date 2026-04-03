@@ -77,7 +77,7 @@ Every feature maps to a proven cognitive science principle:
 - **Tutor + Persona = Orthogonal** — Tutor = "who teaches me" (personality); Persona = "who I am" (difficulty level). Use both together.
 - **Skill Tree Visualization** — Interactive node graph with React Flow, zoom/pan, phase-colored nodes, progress bars
 - **AI Chat Learning** — Multi-turn streaming conversations, guided by each skill's pedagogy
-- **Multi-Model Support** — 18 AI models across 4 tiers (Fast / Balanced / Powerful / Reasoning), plan-based access control
+- **Multi-Model Support** — OpenAI models across 4 tiers (Fast / Balanced / Powerful / Reasoning), plan-based access control
 - **Learning Persona System** — 9 preset learner roles + custom persona for personalized tutoring
 - **Knowledge Point Tracking** — AI auto-extracts concepts, tracks what each tutor taught you
 - **Spaced Repetition Review** — Leitner-based system (1d→3d→7d→14d→mastered) with flashcard quiz
@@ -106,7 +106,7 @@ Every feature maps to a proven cognitive science principle:
 - **Framework**: Next.js 16 (App Router) + TypeScript
 - **Styling**: Tailwind CSS v4 + shadcn/ui
 - **Visualization**: React Flow (`@xyflow/react`)
-- **AI**: Vercel AI SDK v6 + OpenRouter (18 models)
+- **AI**: Vercel AI SDK v6 + OpenAI API
 - **Auth**: Supabase Auth (GitHub, Google, Email)
 - **Database**: Supabase PostgreSQL with RLS
 - **i18n**: next-intl (path-prefix routing, 3 locales)
@@ -126,7 +126,7 @@ npm install
 
 # Set up environment variables
 cp .env.local.example .env.local
-# Edit .env.local and add your OpenRouter API key
+# Edit .env.local and add your OpenAI API key (sk-proj-... or sk-...)
 
 # Start the development server (auto-opens browser)
 npm run dev
@@ -138,8 +138,9 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `OPENAI_API_KEY` | OpenRouter API key | Yes |
-| `OPENAI_BASE_URL` | OpenRouter endpoint | Yes |
+| `OPENAI_API_KEY` | OpenAI API key | Yes |
+| `OPENAI_BASE_URL` | Optional; defaults to `https://api.openai.com/v1` | No |
+| `OPENAI_MODEL` | Optional default model when none is sent | No |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | For auth/sync |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key | For auth/sync |
 
@@ -197,7 +198,7 @@ src/
 - **Cloud Sync**: localStorage auto-syncs to Supabase for cross-device continuity
 - **Global Leaderboard**: XP-ranked leaderboard with level, streak, avatar, and "You" badge
 - **Profile Setup**: First-login username setup for leaderboard display
-- **Multi-Model Upgrade**: Expanded to 18 AI models across 4 tiers
+- **Multi-Model Upgrade**: Model list aligned with OpenAI API model IDs
 
 ### v0.5.0 — 2026-03-10
 
@@ -229,14 +230,14 @@ src/
 - **Multi-Language i18n**: Full UI + all 33 skills translated to Chinese and Japanese (next-intl)
 - **Theme System**: Light/Dark/System toggle with next-themes
 - **Onboarding**: 4-step spotlight guide for first-time visitors
-- **Chat Bug Fix**: Force Chat Completions API for OpenRouter compatibility (was using Responses API)
+- **Chat Bug Fix**: Chat Completions via `openai.chat()` (OpenAI-compatible)
 - **Navigation Fix**: Locale-aware routing preserves language selection across pages
 
 ### v0.2.0 — 2025-03-09
 
 - **UI Overhaul**: Premium dark theme with ambient glow, gradient accents, glass-morphism
-- **OpenRouter Integration**: Switch from direct Anthropic API to OpenRouter (supports DeepSeek, Claude, GPT, etc.)
-- **Default Model**: `minimax/minimax-m2.1` for best price/quality ratio
+- **OpenAI API**: Chat Completions with official or compatible `OPENAI_BASE_URL`
+- **Default Model**: Configurable in `src/lib/models.ts` (`DEFAULT_MODEL`)
 - **Auto-Open Browser**: `npm run dev` automatically opens localhost in browser
 - **SVG Icons**: Replace system emoji with monochrome SVG icons in landing page
 - **Visual Polish**: Gradient stat numbers, color-coded feature icons, refined skill tree nodes
@@ -366,7 +367,7 @@ AGPL-3.0 — see [LICENSE](LICENSE)
 - **框架**: Next.js 16 (App Router) + TypeScript
 - **样式**: Tailwind CSS v4 + shadcn/ui
 - **可视化**: React Flow (`@xyflow/react`)
-- **AI**: Vercel AI SDK v6 + OpenRouter（18 个模型）
+- **AI**: Vercel AI SDK v6 + OpenAI API
 - **登录**: Supabase Auth (GitHub, Google, Email)
 - **数据库**: Supabase PostgreSQL + RLS
 - **国际化**: next-intl（路径前缀路由，3 种语言）
@@ -384,7 +385,7 @@ npm install
 
 # 配置环境变量
 cp .env.local.example .env.local
-# 编辑 .env.local，添加你的 OpenRouter API Key
+# 编辑 .env.local，添加你的 OpenAI API Key
 
 # 启动开发服务器
 npm run dev

@@ -6,6 +6,7 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
+import { DEFAULT_MODEL } from "@/lib/models";
 
 export async function POST(req: Request) {
   const formData = await req.formData();
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
   // Truncate for context window limits
   const truncated = textContent.slice(0, 8000);
 
-  const model = resolveModel("generation", userModel || "deepseek/deepseek-v3.2", plan);
+  const model = resolveModel("generation", userModel || DEFAULT_MODEL, plan);
 
   try {
     const result = await generateText({

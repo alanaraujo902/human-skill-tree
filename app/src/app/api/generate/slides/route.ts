@@ -6,6 +6,7 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
+import { DEFAULT_MODEL } from "@/lib/models";
 import { getSkillBySlug } from "@/lib/skills";
 
 export async function POST(req: Request) {
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
     return new Response("Skill not found", { status: 404 });
   }
 
-  const model = resolveModel("generation", userModel || "deepseek/deepseek-v3.2", plan);
+  const model = resolveModel("generation", userModel || DEFAULT_MODEL, plan);
 
   const prompt = `Generate a set of ${Math.min(slideCount, 12)} educational slides about "${topic || skill.title}".
 
