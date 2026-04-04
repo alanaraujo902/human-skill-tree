@@ -6,11 +6,32 @@ export function isKnowledgeApiConfigured(): boolean {
   return Boolean(process.env.KNOWLEDGE_API_URL?.trim());
 }
 
+export type KnowledgeApiSearchResult =
+  | { ok: true; content: string; truncated: boolean }
+  | { ok: false; status: number; message: string };
+
+function parseKnowledgeApiErrorBody(errText: string): string {
+  const trimmed = errText.trim();
+  if (!trimmed) return "Request failed (empty response body)";
+  try {
+    const j = JSON.parse(trimmed) as { detail?: unknown };
+    const d = j.detail;
+    if (typeof d === "string") return d;
+    if (Array.isArray(d)) {
+      const parts = d.map((x) => (typeof x === "object" && x && "msg" in x ? String((x as { msg: unknown }).msg) : String(x)));
+      return parts.join("; ") || trimmed.slice(0, 800);
+    }
+  } catch {
+    /* not JSON */
+  }
+  return trimmed.slice(0, 800);
+}
+
 export async function knowledgeApiSearch(
   query: string,
   kbName: string,
   topK: number
-): Promise<{ content: string; truncated: boolean } | null> {
+): Promise<KnowledgeApiSearchResult | null> {
   const base = process.env.KNOWLEDGE_API_URL?.trim()?.replace(/\/$/, "");
   if (!base) return null;
 
@@ -27,7 +48,11 @@ export async function knowledgeApiSearch(
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
     console.error("[knowledge-api] search failed", res.status, errText);
-    return null;
+    return {
+      ok: false,
+      status: res.status,
+      message: parseKnowledgeApiErrorBody(errText),
+    };
   }
 
   const data = (await res.json()) as {
@@ -35,6 +60,7 @@ export async function knowledgeApiSearch(
     truncated?: boolean;
   };
   return {
+    ok: true,
     content: typeof data.content === "string" ? data.content : "",
     truncated: Boolean(data.truncated),
   };
@@ -94,5 +120,25 @@ export async function knowledgeApiAddDocuments(kbName: string, formData: FormDat
     method: "POST",
     headers,
     body: formData,
+  });
+}
+
+export async function knowledgeApiDeleteBase(kbName: string): Promise<Response> {
+  const base = process.env.KNOWLEDGE_API_URL?.trim()?.replace(/\/$/, "");
+  if (!base) {
+    return new Response(JSON.stringify({ error: "Knowledge API not configured" }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const secret = process.env.KNOWLEDGE_API_SECRET?.trim();
+  const headers: Record<string, string> = {};
+  if (secret) headers["X-Knowledge-API-Secret"] = secret;
+
+  const enc = encodeURIComponent(kbName);
+  return fetch(`${base}/knowledge-bases/${enc}`, {
+    method: "DELETE",
+    headers,
   });
 }

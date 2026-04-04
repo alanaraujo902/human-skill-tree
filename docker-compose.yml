@@ -3,6 +3,8 @@
 # From repository root (recommended: copy .env.knowledge.example → .env.knowledge, then):
 #   docker compose --env-file .env.knowledge up --build
 #
+# kb-api needs EMBEDDING_API_KEY (see .env.knowledge.example) or indexes stay empty.
+#
 # Or merge the same variables into a root `.env` and run `docker compose up --build`.
 
 services:

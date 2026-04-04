@@ -13,6 +13,9 @@ export function ChatInput({
   disabled,
   compareMode,
   onToggleCompare,
+  knowledgeShowManualToggle,
+  useKnowledgeThisMessage,
+  onUseKnowledgeThisMessageChange,
 }: {
   input: string;
   onInputChange: (value: string) => void;
@@ -22,15 +25,32 @@ export function ChatInput({
   disabled?: boolean;
   compareMode?: boolean;
   onToggleCompare?: () => void;
+  knowledgeShowManualToggle?: boolean;
+  useKnowledgeThisMessage?: boolean;
+  onUseKnowledgeThisMessageChange?: (value: boolean) => void;
 }) {
   const t = useTranslations("chat");
   const tCompare = useTranslations("compare");
+  const tKnowledge = useTranslations("knowledge");
 
   return (
     <form
       onSubmit={onSubmit}
       className="border-t border-border bg-card/80 p-4 backdrop-blur-sm"
     >
+      {knowledgeShowManualToggle && onUseKnowledgeThisMessageChange && !compareMode && (
+        <div className="mx-auto mb-2 flex max-w-2xl">
+          <label className="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={Boolean(useKnowledgeThisMessage)}
+              onChange={(e) => onUseKnowledgeThisMessageChange(e.target.checked)}
+              disabled={disabled || isLoading}
+            />
+            <span>{tKnowledge("useKbThisMessage")}</span>
+          </label>
+        </div>
+      )}
       <div className="mx-auto flex max-w-2xl gap-2">
         {onToggleCompare && (
           <button

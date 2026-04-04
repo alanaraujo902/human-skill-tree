@@ -108,7 +108,10 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const [pblOpen, setPblOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
-  const kbPrefsRef = useRef<KnowledgeBasePrefs>(loadKnowledgePrefs(skill.slug));
+  const [kbPrefs, setKbPrefs] = useState<KnowledgeBasePrefs>(() => loadKnowledgePrefs(skill.slug));
+  const kbPrefsRef = useRef<KnowledgeBasePrefs>(kbPrefs);
+  kbPrefsRef.current = kbPrefs;
+  const [useKbThisMessage, setUseKbThisMessage] = useState(false);
 
   const personaRef = useRef(persona);
   const customPromptRef = useRef(customPrompt);
@@ -120,8 +123,13 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   activeTutorRef.current = activeTutor;
 
   useEffect(() => {
-    kbPrefsRef.current = loadKnowledgePrefs(skill.slug);
+    const p = loadKnowledgePrefs(skill.slug);
+    setKbPrefs(p);
   }, [skill.slug]);
+
+  useEffect(() => {
+    if (kbPrefs.attachMode !== "manual") setUseKbThisMessage(false);
+  }, [kbPrefs.attachMode, kbPrefs.kbName]);
 
   // Zero-config: auto-assign default tutor (Aria) on first visit
   useEffect(() => {
@@ -149,6 +157,12 @@ export function ChatContainer({ skill }: { skill: Skill }) {
         }) => {
           const kb = kbPrefsRef.current;
           const kbName = kb.kbName.trim();
+          const reqBody = body as Record<string, unknown>;
+          const manualThisTurn = reqBody.useKnowledgeThisMessage === true;
+          const enableKnowledgeBase =
+            kbName.length > 0 &&
+            (kb.attachMode === "always" ||
+              (kb.attachMode === "manual" && manualThisTurn));
           return {
             body: {
               ...body,
@@ -157,7 +171,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
               trigger,
               messageId,
               locale: localeRef.current,
-              enableKnowledgeBase: kb.enable && kbName.length > 0,
+              enableKnowledgeBase,
               knowledgeBaseName: kbName || undefined,
               ragTopK: kb.topK,
             },
@@ -461,6 +475,10 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       const ctx = buildCrossTutorContext(tutorKey, skill.slug, allKeys);
       if (ctx) crossTutorMemory = ctx;
     }
+    const kbManual =
+      kbPrefs.attachMode === "manual" && kbPrefs.kbName.trim().length > 0
+        ? useKbThisMessage
+        : false;
     sendMessage(
       { text: inputValue },
       {
@@ -470,6 +488,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           persona: personaRef.current,
           customPrompt: customPromptRef.current,
           model: modelRef.current,
+          useKnowledgeThisMessage: kbManual,
           ...(tutorKey
             ? { tutorKey, storyContext: getActiveStoryPrompt(), crossTutorMemory }
             : {}),
@@ -477,6 +496,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       }
     );
     setInputValue("");
+    if (kbPrefs.attachMode === "manual") setUseKbThisMessage(false);
   };
 
   const handlePersonaChange = useCallback(
@@ -694,6 +714,11 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           stop={stop}
           disabled={!canSend || compareLoading}
           compareMode={compareMode}
+          knowledgeShowManualToggle={
+            kbPrefs.attachMode === "manual" && kbPrefs.kbName.trim().length > 0
+          }
+          useKnowledgeThisMessage={useKbThisMessage}
+          onUseKnowledgeThisMessageChange={setUseKbThisMessage}
           onToggleCompare={() => {
             if (!compareMode) {
               setShowComparePicker(true);
@@ -883,7 +908,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           open={knowledgeOpen}
           onClose={() => setKnowledgeOpen(false)}
           onPrefsChange={(p) => {
-            kbPrefsRef.current = p;
+            setKbPrefs(p);
           }}
         />
       )}

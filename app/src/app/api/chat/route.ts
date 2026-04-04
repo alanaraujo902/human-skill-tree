@@ -217,7 +217,9 @@ export async function POST(req: Request) {
   const storyContext: string | undefined = body.storyContext;
   const crossTutorMemory: string | undefined = body.crossTutorMemory;
   const locale = normalizeLocale(body.locale);
-  const enableKnowledgeBase = Boolean(body.enableKnowledgeBase);
+  // True = run vector retrieval for this turn. Client sets this from attach mode (off / always / manual + checkbox).
+  const enableKnowledgeBase =
+    Boolean(body.enableKnowledgeBase) || Boolean(body.retrieveKnowledgeThisTurn);
   const knowledgeBaseName =
     typeof body.knowledgeBaseName === "string" ? body.knowledgeBaseName.trim() : "";
   let ragTopK = Number(body.ragTopK);
@@ -276,7 +278,7 @@ export async function POST(req: Request) {
     if (lastQ) {
       try {
         const ctx = await knowledgeApiSearch(lastQ, knowledgeBaseName, ragTopK);
-        if (ctx?.content) {
+        if (ctx?.ok && ctx.content) {
           parts.push("## Retrieved knowledge (source of truth)");
           parts.push(
             "The following excerpts come from the configured knowledge base. Prefer them when they conflict with general knowledge."
@@ -286,6 +288,15 @@ export async function POST(req: Request) {
           if (ctx.truncated) {
             parts.push("(Retrieval context was truncated for length.)");
           }
+          parts.push("");
+        } else if (ctx && !ctx.ok) {
+          parts.push("## Knowledge base retrieval");
+          parts.push(
+            `Retrieval from "${knowledgeBaseName}" failed (HTTP ${ctx.status}). ${ctx.message}`
+          );
+          parts.push(
+            "Do not assume access to that knowledge base; answer from general knowledge and say the attached base was unavailable if relevant."
+          );
           parts.push("");
         }
       } catch (e) {
