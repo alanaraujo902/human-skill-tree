@@ -30,6 +30,7 @@ import {
   loadKnowledgePrefs,
   type KnowledgeBasePrefs,
 } from "./knowledge-base-panel";
+import { KnowledgeTeachingBar } from "./knowledge-teaching-bar";
 import { ExportButton } from "./export-button";
 import { StreakBar } from "@/components/ui/streak-bar";
 import { showToast } from "@/components/ui/toast";
@@ -630,6 +631,18 @@ export function ChatContainer({ skill }: { skill: Skill }) {
             stage={teachingStage}
             mood={tutorMood}
             tutorEmoji={getTutorByKey(activeTutor)?.emoji}
+            trailing={
+              <KnowledgeTeachingBar
+                skillSlug={skill.slug}
+                prefs={kbPrefs}
+                onPrefsChange={setKbPrefs}
+                useKbThisMessage={useKbThisMessage}
+                onUseKbThisMessageChange={setUseKbThisMessage}
+                onOpenFullPanel={() => setKnowledgeOpen(true)}
+                fullPanelOpen={knowledgeOpen}
+                inputsDisabled={!canSend || isLoading || compareLoading}
+              />
+            }
           />
         )}
         {!classroomMode && (
@@ -715,7 +728,9 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           disabled={!canSend || compareLoading}
           compareMode={compareMode}
           knowledgeShowManualToggle={
-            kbPrefs.attachMode === "manual" && kbPrefs.kbName.trim().length > 0
+            kbPrefs.attachMode === "manual" &&
+            kbPrefs.kbName.trim().length > 0 &&
+            (!activeTutor || classroomMode)
           }
           useKnowledgeThisMessage={useKbThisMessage}
           onUseKnowledgeThisMessageChange={setUseKbThisMessage}

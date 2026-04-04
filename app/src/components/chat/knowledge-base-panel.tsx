@@ -69,7 +69,7 @@ export function loadKnowledgePrefs(skillSlug: string): KnowledgeBasePrefs {
   }
 }
 
-function saveKnowledgePrefs(skillSlug: string, prefs: KnowledgeBasePrefs) {
+export function saveKnowledgePrefs(skillSlug: string, prefs: KnowledgeBasePrefs) {
   try {
     localStorage.setItem(`${LS_PREFIX}${skillSlug}`, JSON.stringify(prefs));
   } catch {
