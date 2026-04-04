@@ -14,6 +14,7 @@ export function ChatHeader({
   classroomMode,
   onToggleClassroom,
   onUploadDoc,
+  onOpenKnowledge,
   onGenerateSlides,
   onGenerateSimulation,
 }: {
@@ -24,11 +25,13 @@ export function ChatHeader({
   classroomMode?: boolean;
   onToggleClassroom?: () => void;
   onUploadDoc?: () => void;
+  onOpenKnowledge?: () => void;
   onGenerateSlides?: () => void;
   onGenerateSimulation?: () => void;
 }) {
   const t = useTranslations("nav");
   const tTree = useTranslations("tree");
+  const tKnowledge = useTranslations("knowledge");
   const phase = PHASES[skill.phase] || PHASES[0];
 
   return (
@@ -80,6 +83,19 @@ export function ChatHeader({
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                 <polyline points="14 2 14 8 20 8" />
               </svg>
+            </button>
+          )}
+          {onOpenKnowledge && (
+            <button
+              type="button"
+              onClick={onOpenKnowledge}
+              className="flex items-center rounded-md px-1.5 py-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              title={tKnowledge("title")}
+            >
+              <span aria-hidden>📚</span>
+              <span className="ml-0.5 hidden max-w-[7rem] truncate text-[10px] font-medium sm:inline">
+                {tKnowledge("headerLabel")}
+              </span>
             </button>
           )}
           {onGenerateSlides && (

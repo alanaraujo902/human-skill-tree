@@ -24,6 +24,7 @@ setInterval(() => {
 }, 5 * 60 * 1000);
 
 import { streamText, convertToModelMessages, UIMessage } from "ai";
+import { knowledgeApiSearch } from "@/lib/knowledge-api-server";
 import { openai } from "@/lib/openai-client";
 import { getSkillBySlug } from "@/lib/skills";
 import { normalizeLocale, responseLanguageSystemLines } from "@/lib/ai-locale-prompt";
@@ -53,6 +54,20 @@ const ADMIN_EMAILS = (process.env.NEXT_PUBLIC_ADMIN_EMAILS ?? "")
   .split(",")
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
+
+function getLastUserText(messages: UIMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role !== "user") continue;
+    const text = m.parts
+      .filter((p): p is { type: "text"; text: string } => p.type === "text")
+      .map((p) => p.text)
+      .join("");
+    const s = text.trim();
+    if (s) return s;
+  }
+  return null;
+}
 
 async function getAuthUser() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -202,6 +217,12 @@ export async function POST(req: Request) {
   const storyContext: string | undefined = body.storyContext;
   const crossTutorMemory: string | undefined = body.crossTutorMemory;
   const locale = normalizeLocale(body.locale);
+  const enableKnowledgeBase = Boolean(body.enableKnowledgeBase);
+  const knowledgeBaseName =
+    typeof body.knowledgeBaseName === "string" ? body.knowledgeBaseName.trim() : "";
+  let ragTopK = Number(body.ragTopK);
+  if (!Number.isFinite(ragTopK)) ragTopK = 5;
+  ragTopK = Math.min(50, Math.max(1, Math.floor(ragTopK)));
 
   const skill = getSkillBySlug(skillSlug, locale);
   if (!skill) {
@@ -247,6 +268,29 @@ export async function POST(req: Request) {
     if (personaPrompt) {
       parts.push(personaPrompt);
       parts.push("\nAdapt your teaching style, language complexity, examples, and interaction patterns accordingly.\n");
+    }
+  }
+
+  if (enableKnowledgeBase && knowledgeBaseName && process.env.KNOWLEDGE_API_URL?.trim()) {
+    const lastQ = getLastUserText(messages);
+    if (lastQ) {
+      try {
+        const ctx = await knowledgeApiSearch(lastQ, knowledgeBaseName, ragTopK);
+        if (ctx?.content) {
+          parts.push("## Retrieved knowledge (source of truth)");
+          parts.push(
+            "The following excerpts come from the configured knowledge base. Prefer them when they conflict with general knowledge."
+          );
+          parts.push(`[Knowledge Base: ${knowledgeBaseName}]`);
+          parts.push(ctx.content);
+          if (ctx.truncated) {
+            parts.push("(Retrieval context was truncated for length.)");
+          }
+          parts.push("");
+        }
+      } catch (e) {
+        console.error("[chat] knowledge retrieval failed", e);
+      }
     }
   }
 

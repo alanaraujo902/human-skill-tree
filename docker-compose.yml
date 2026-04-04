@@ -1,0 +1,57 @@
+# Human Skill Tree: Next.js app + Knowledge API (LlamaIndex via DeepTutor code)
+#
+# From repository root (recommended: copy .env.knowledge.example → .env.knowledge, then):
+#   docker compose --env-file .env.knowledge up --build
+#
+# Or merge the same variables into a root `.env` and run `docker compose up --build`.
+
+services:
+  kb-api:
+    build:
+      context: .
+      dockerfile: services/knowledge-api/Dockerfile
+    ports:
+      - "${KNOWLEDGE_API_PORT:-8100}:8100"
+    volumes:
+      - knowledge_bases_data:/data/knowledge_bases
+    environment:
+      KNOWLEDGE_BASE_DIR: /data/knowledge_bases
+      KNOWLEDGE_API_SECRET: ${KNOWLEDGE_API_SECRET:-}
+      KNOWLEDGE_RAG_MAX_CHARS: ${KNOWLEDGE_RAG_MAX_CHARS:-12000}
+      RAG_PROVIDER: llamaindex
+      EMBEDDING_BINDING: ${EMBEDDING_BINDING:-openai}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      # Must match model: text-embedding-3-small → 512 or 1536; text-embedding-3-large → up to 3072
+      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-1536}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_HOST: ${EMBEDDING_HOST:-https://api.openai.com/v1}
+      LLM_BINDING: ${LLM_BINDING:-openai}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_HOST: ${LLM_HOST:-}
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+        NEXT_PUBLIC_ADMIN_EMAILS: ${NEXT_PUBLIC_ADMIN_EMAILS:-}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      KNOWLEDGE_API_URL: http://kb-api:8100
+      KNOWLEDGE_API_SECRET: ${KNOWLEDGE_API_SECRET:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+      NEXT_PUBLIC_ADMIN_EMAILS: ${NEXT_PUBLIC_ADMIN_EMAILS:-}
+    depends_on:
+      - kb-api
+    restart: unless-stopped
+
+volumes:
+  knowledge_bases_data:

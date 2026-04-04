@@ -17,6 +17,9 @@ venv/
 Thumbs.db
 desktop.ini
 
+# Local knowledge bases (optional; Docker volume is primary in Compose)
+data/knowledge_bases/
+
 # Build
 dist/
 build/
@@ -27,6 +30,7 @@ app/tsconfig.tsbuildinfo
 # Environment
 .env
 .env.local
+.env.knowledge
 app/.env
 app/.env.local
 

@@ -25,6 +25,11 @@ import { SlidePanel } from "./slide-panel";
 import { SimulationPanel } from "./simulation-panel";
 import { PBLPanel } from "./pbl-panel";
 import { UploadPanel } from "./upload-panel";
+import {
+  KnowledgeBasePanel,
+  loadKnowledgePrefs,
+  type KnowledgeBasePrefs,
+} from "./knowledge-base-panel";
 import { ExportButton } from "./export-button";
 import { StreakBar } from "@/components/ui/streak-bar";
 import { showToast } from "@/components/ui/toast";
@@ -102,6 +107,8 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const [simulationTopic, setSimulationTopic] = useState("");
   const [pblOpen, setPblOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const kbPrefsRef = useRef<KnowledgeBasePrefs>(loadKnowledgePrefs(skill.slug));
 
   const personaRef = useRef(persona);
   const customPromptRef = useRef(customPrompt);
@@ -111,6 +118,10 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   customPromptRef.current = customPrompt;
   modelRef.current = model;
   activeTutorRef.current = activeTutor;
+
+  useEffect(() => {
+    kbPrefsRef.current = loadKnowledgePrefs(skill.slug);
+  }, [skill.slug]);
 
   // Zero-config: auto-assign default tutor (Aria) on first visit
   useEffect(() => {
@@ -135,16 +146,23 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           id,
           trigger,
           messageId,
-        }) => ({
-          body: {
-            ...body,
-            messages,
-            id,
-            trigger,
-            messageId,
-            locale: localeRef.current,
-          },
-        }),
+        }) => {
+          const kb = kbPrefsRef.current;
+          const kbName = kb.kbName.trim();
+          return {
+            body: {
+              ...body,
+              messages,
+              id,
+              trigger,
+              messageId,
+              locale: localeRef.current,
+              enableKnowledgeBase: kb.enable && kbName.length > 0,
+              knowledgeBaseName: kbName || undefined,
+              ragTopK: kb.topK,
+            },
+          };
+        },
       }),
     [skill.slug]
   );
@@ -511,6 +529,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           classroomMode={classroomMode}
           onToggleClassroom={() => setClassroomMode((v) => !v)}
           onUploadDoc={() => setUploadOpen(true)}
+          onOpenKnowledge={() => setKnowledgeOpen(true)}
           onGenerateSlides={async () => {
             showToast({ message: "Generating slides...", emoji: "📊", duration: 15000 });
             try {
@@ -858,6 +877,17 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       )}
 
       {/* Upload document modal */}
+      {knowledgeOpen && (
+        <KnowledgeBasePanel
+          skillSlug={skill.slug}
+          open={knowledgeOpen}
+          onClose={() => setKnowledgeOpen(false)}
+          onPrefsChange={(p) => {
+            kbPrefsRef.current = p;
+          }}
+        />
+      )}
+
       {uploadOpen && (
         <UploadPanel
           model={model}

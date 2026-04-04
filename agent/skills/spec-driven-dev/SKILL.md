@@ -66,6 +66,19 @@ Transformar a SPEC em um kit de instalação colável.
 
 ---
 
+## Base de conhecimento como fonte da verdade (RAG / LlamaIndex)
+
+Quando o projeto dispõe de **bases de conhecimento** indexadas (pipeline LlamaIndex, documentado em [`criar_base_conhecimento/README.md`](../../../criar_base_conhecimento/README.md) na raiz do repositório):
+
+1. **Antes do PRD e da SPEC**, identifique o **nome da base** relevante para o tema (ex.: normas internas, API interna, domínio do produto).
+2. **Recupere chunks** para a pergunta ou tema em foco (mesmo fluxo que o DeepTutor: ingestão → embeddings → retriever `top_k` → texto de contexto injetado no prompt). No app Human Skill Tree, use o painel **Knowledge base** no chat ou o serviço HTTP de KB quando estiver ativo.
+3. Trate o contexto recuperado como **fonte preferencial** para requisitos e decisões técnicas. Se houver conflito entre a base e suposições gerais do modelo, **registre explicitamente** no PRD/SPEC: *"Conflito: documentação interna diz X; assumir Y até validação humana."*
+4. **Não invente** conteúdo da base: se a recuperação vier vazia ou fraca, declare essa lacuna no PRD e proponha ingestão de fontes adicionais em vez de preencher com especulação.
+
+Fluxo de referência: `criar_base_conhecimento/` (ingestion → processing → indexing LlamaIndex → retrieval → uso no LLM fora do QueryEngine, como no DeepTutor).
+
+---
+
 ## 🚀 Como usar
 
 "Inicie o workflow SDD para a feature: [DESCRIÇÃO]"
