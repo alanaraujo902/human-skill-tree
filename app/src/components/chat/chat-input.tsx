@@ -1,8 +1,8 @@
 "use client";
 
+import { useRef, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 export function ChatInput({
   input,
@@ -32,6 +32,24 @@ export function ChatInput({
   const t = useTranslations("chat");
   const tCompare = useTranslations("compare");
   const tKnowledge = useTranslations("knowledge");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    }
+  }, [input]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!disabled && !isLoading && input.trim()) {
+        onSubmit(e as unknown as React.FormEvent);
+      }
+    }
+  };
 
   return (
     <form
@@ -68,12 +86,16 @@ export function ChatInput({
             </svg>
           </button>
         )}
-        <Input
+        <textarea
+          ref={textareaRef}
           value={input}
           onChange={(e) => onInputChange(e.target.value)}
+          onKeyDown={handleKeyDown}
           placeholder={compareMode ? tCompare("comparePlaceholder") : t("placeholder")}
-          className="flex-1 bg-secondary border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-purple-500"
+          className="flex-1 resize-none overflow-hidden rounded-md border border-border bg-secondary px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-500 disabled:opacity-50"
+          style={{ minHeight: "38px", maxHeight: "200px" }}
           disabled={disabled || isLoading}
+          rows={1}
         />
         {isLoading ? (
           <Button

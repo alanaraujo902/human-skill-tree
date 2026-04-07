@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       // PDF parsing
       const buffer = Buffer.from(await file.arrayBuffer());
       try {
-        const pdfParse = require("pdf-parse");
+        const pdfParse = require("pdf-parse/lib/pdf-parse");
         const data = await pdfParse(buffer);
         textContent = data.text;
       } catch {

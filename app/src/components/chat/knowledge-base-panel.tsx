@@ -104,6 +104,10 @@ export function KnowledgeBasePanel({
   const createFolderRef = useRef<HTMLInputElement>(null);
   const addFileRef = useRef<HTMLInputElement>(null);
   const addFolderRef = useRef<HTMLInputElement>(null);
+  const [addFileCount, setAddFileCount] = useState(0);
+  const [addFolderCount, setAddFolderCount] = useState(0);
+  const [createFileCount, setCreateFileCount] = useState(0);
+  const [createFolderCount, setCreateFolderCount] = useState(0);
 
   const refreshList = useCallback(async () => {
     setLoading(true);
@@ -149,11 +153,15 @@ export function KnowledgeBasePanel({
   const clearCreateInputs = () => {
     if (createFileRef.current) createFileRef.current.value = "";
     if (createFolderRef.current) createFolderRef.current.value = "";
+    setCreateFileCount(0);
+    setCreateFolderCount(0);
   };
 
   const clearAddInputs = () => {
     if (addFileRef.current) addFileRef.current.value = "";
     if (addFolderRef.current) addFolderRef.current.value = "";
+    setAddFileCount(0);
+    setAddFolderCount(0);
   };
 
   const handleCreate = async () => {
@@ -436,23 +444,19 @@ export function KnowledgeBasePanel({
             <label className="mb-1 block text-[10px] font-medium text-muted-foreground">
               {t("filesPickerLabel")}
             </label>
-            <input
-              ref={addFileRef}
-              type="file"
-              multiple
-              accept={KB_FILE_ACCEPT}
-              className="mb-2 w-full text-[11px] text-muted-foreground"
-            />
+            <input ref={addFileRef} type="file" multiple accept={KB_FILE_ACCEPT} className="hidden" onChange={(e) => setAddFileCount(e.target.files?.length ?? 0)} />
+            <button type="button" onClick={() => addFileRef.current?.click()} className="mb-2 flex w-full items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left text-[11px] text-muted-foreground hover:bg-accent transition-colors">
+              <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              {addFileCount > 0 ? `${addFileCount} arquivo${addFileCount > 1 ? "s" : ""} selecionado${addFileCount > 1 ? "s" : ""}` : t("filesPickerLabel")}
+            </button>
             <label className="mb-1 block text-[10px] font-medium text-muted-foreground">
               {t("folderPickerLabel")}
             </label>
-            <input
-              ref={addFolderRef}
-              type="file"
-              multiple
-              className="mb-2 w-full text-[11px] text-muted-foreground"
-              {...{ webkitdirectory: "" }}
-            />
+            <input ref={addFolderRef} type="file" multiple className="hidden" onChange={(e) => setAddFolderCount(e.target.files?.length ?? 0)} {...{ webkitdirectory: "" }} />
+            <button type="button" onClick={() => addFolderRef.current?.click()} className="mb-2 flex w-full items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left text-[11px] text-muted-foreground hover:bg-accent transition-colors">
+              <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              {addFolderCount > 0 ? `${addFolderCount} arquivo${addFolderCount > 1 ? "s" : ""} da pasta` : t("folderPickerLabel")}
+            </button>
             <p className="mb-2 text-[10px] italic text-muted-foreground">{t("folderSizeNote")}</p>
             <button
               type="button"
@@ -494,25 +498,19 @@ export function KnowledgeBasePanel({
           <label className="mb-1 block text-[10px] font-medium text-muted-foreground">
             {t("filesPickerLabel")}
           </label>
-          <input
-            ref={createFileRef}
-            type="file"
-            multiple
-            accept={KB_FILE_ACCEPT}
-            className="mb-2 w-full text-[11px] text-muted-foreground"
-            disabled={apiUnavailable}
-          />
+          <input ref={createFileRef} type="file" multiple accept={KB_FILE_ACCEPT} className="hidden" disabled={apiUnavailable} onChange={(e) => setCreateFileCount(e.target.files?.length ?? 0)} />
+          <button type="button" onClick={() => createFileRef.current?.click()} disabled={apiUnavailable} className="mb-2 flex w-full items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left text-[11px] text-muted-foreground hover:bg-accent transition-colors disabled:opacity-50">
+            <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            {createFileCount > 0 ? `${createFileCount} arquivo${createFileCount > 1 ? "s" : ""} selecionado${createFileCount > 1 ? "s" : ""}` : t("filesPickerLabel")}
+          </button>
           <label className="mb-1 block text-[10px] font-medium text-muted-foreground">
             {t("folderPickerLabel")}
           </label>
-          <input
-            ref={createFolderRef}
-            type="file"
-            multiple
-            className="mb-2 w-full text-[11px] text-muted-foreground"
-            disabled={apiUnavailable}
-            {...{ webkitdirectory: "" }}
-          />
+          <input ref={createFolderRef} type="file" multiple className="hidden" disabled={apiUnavailable} onChange={(e) => setCreateFolderCount(e.target.files?.length ?? 0)} {...{ webkitdirectory: "" }} />
+          <button type="button" onClick={() => createFolderRef.current?.click()} disabled={apiUnavailable} className="mb-2 flex w-full items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left text-[11px] text-muted-foreground hover:bg-accent transition-colors disabled:opacity-50">
+            <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            {createFolderCount > 0 ? `${createFolderCount} arquivo${createFolderCount > 1 ? "s" : ""} da pasta` : t("folderPickerLabel")}
+          </button>
           <p className="mb-2 text-[10px] italic text-muted-foreground">{t("folderSizeNote")}</p>
           <button
             type="button"

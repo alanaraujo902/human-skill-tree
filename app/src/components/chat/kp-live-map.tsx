@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { getSkillProgress, type KnowledgePoint } from "@/lib/learning-tracker";
 
@@ -15,8 +15,11 @@ export function KpLiveMap({
 }) {
   const t = useTranslations("teaching");
   const [expanded, setExpanded] = useState(false);
-  const progress = getSkillProgress(slug);
-  const kps = progress.knowledgePoints;
+  const [kps, setKps] = useState<KnowledgePoint[]>([]);
+
+  useEffect(() => {
+    setKps(getSkillProgress(slug).knowledgePoints);
+  }, [slug, refreshKey]);
 
   if (kps.length === 0) return null;
 

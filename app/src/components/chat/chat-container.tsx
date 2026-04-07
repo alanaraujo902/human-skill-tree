@@ -84,7 +84,6 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const [activeTutor, setActiveTutor] = useState<string>("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [memoryRefreshKey, setMemoryRefreshKey] = useState(0);
-  const [restoredMessages, setRestoredMessages] = useState<UIMessage[]>([]);
   const [showShareCard, setShowShareCard] = useState(false);
   const [teachingStage, setTeachingStage] = useState<TeachingStage | null>(null);
   const [tutorMood, setTutorMood] = useState<string | null>(null);
@@ -194,9 +193,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const prevMessageCountRef = useRef(0);
   const prevUserCountRef = useRef(0);
 
-  const displayMessages = restoredMessages.length > 0 && messages.length === 0
-    ? restoredMessages
-    : messages;
+  const displayMessages = messages;
 
   // Auto-save session & extract notes when assistant message completes
   useEffect(() => {
@@ -458,9 +455,6 @@ export function ChatContainer({ skill }: { skill: Skill }) {
     e.preventDefault();
     if (!inputValue.trim() || !canSend) return;
     if (status === "error") clearError();
-    if (restoredMessages.length > 0 && messages.length === 0) {
-      setRestoredMessages([]);
-    }
 
     // Compare mode: send to compare API instead
     if (compareMode && selectedCompareTutors.length >= 2) {
@@ -515,15 +509,13 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       parts: [{ type: "text" as const, text: m.text }],
       createdAt: new Date(session.updatedAt),
     }));
-    setRestoredMessages(restored);
+    prevMessageCountRef.current = restored.length;
+    prevUserCountRef.current = session.messages.filter((m) => m.role === "user").length;
+    setMessages(restored);
     setSessionId(session.id);
-    setMessages([]);
-    prevMessageCountRef.current = 0;
-    prevUserCountRef.current = 0;
   }, [setMessages]);
 
   const handleNewChat = useCallback(() => {
-    setRestoredMessages([]);
     setSessionId(null);
     setMessages([]);
     prevMessageCountRef.current = 0;
