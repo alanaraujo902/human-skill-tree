@@ -25,6 +25,12 @@ import { SlidePanel } from "./slide-panel";
 import { SimulationPanel } from "./simulation-panel";
 import { PBLPanel } from "./pbl-panel";
 import { UploadPanel } from "./upload-panel";
+import {
+  KnowledgeBasePanel,
+  loadKnowledgePrefs,
+  type KnowledgeBasePrefs,
+} from "./knowledge-base-panel";
+import { KnowledgeTeachingBar } from "./knowledge-teaching-bar";
 import { ExportButton } from "./export-button";
 import { StreakBar } from "@/components/ui/streak-bar";
 import { showToast } from "@/components/ui/toast";
@@ -33,7 +39,7 @@ import { autoReadMessage } from "./tts-button";
 import { AutoReadToggle } from "./tts-button";
 import { parseWhiteboardTags, type WhiteboardItem } from "@/lib/whiteboard-parser";
 import { parseSlideTags, type Slide, saveSlideSet } from "@/lib/slide-generator";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { getTutorByKey, getTutorMode, getActiveTutorKey, setActiveTutorKey, setTutorMode, PRESET_TUTORS } from "@/lib/tutors";
 import { getActiveStoryPrompt } from "@/lib/story-backgrounds";
 import {
@@ -66,6 +72,9 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const [model, setModel] = useState(DEFAULT_MODEL);
   const tShare = useTranslations("share");
   const tCompare = useTranslations("compare");
+  const locale = useLocale();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
 
   // Sync model from localStorage after hydration to avoid SSR mismatch
   useEffect(() => {
@@ -75,7 +84,6 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const [activeTutor, setActiveTutor] = useState<string>("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [memoryRefreshKey, setMemoryRefreshKey] = useState(0);
-  const [restoredMessages, setRestoredMessages] = useState<UIMessage[]>([]);
   const [showShareCard, setShowShareCard] = useState(false);
   const [teachingStage, setTeachingStage] = useState<TeachingStage | null>(null);
   const [tutorMood, setTutorMood] = useState<string | null>(null);
@@ -99,6 +107,11 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const [simulationTopic, setSimulationTopic] = useState("");
   const [pblOpen, setPblOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [kbPrefs, setKbPrefs] = useState<KnowledgeBasePrefs>(() => loadKnowledgePrefs(skill.slug));
+  const kbPrefsRef = useRef<KnowledgeBasePrefs>(kbPrefs);
+  kbPrefsRef.current = kbPrefs;
+  const [useKbThisMessage, setUseKbThisMessage] = useState(false);
 
   const personaRef = useRef(persona);
   const customPromptRef = useRef(customPrompt);
@@ -108,6 +121,15 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   customPromptRef.current = customPrompt;
   modelRef.current = model;
   activeTutorRef.current = activeTutor;
+
+  useEffect(() => {
+    const p = loadKnowledgePrefs(skill.slug);
+    setKbPrefs(p);
+  }, [skill.slug]);
+
+  useEffect(() => {
+    if (kbPrefs.attachMode !== "manual") setUseKbThisMessage(false);
+  }, [kbPrefs.attachMode, kbPrefs.kbName]);
 
   // Zero-config: auto-assign default tutor (Aria) on first visit
   useEffect(() => {
@@ -122,8 +144,41 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   }, [skill.slug]);
 
   const transport = useMemo(
-    () => new DefaultChatTransport({ api: "/api/chat" }),
-    []
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        body: { skillSlug: skill.slug },
+        prepareSendMessagesRequest: ({
+          body,
+          messages,
+          id,
+          trigger,
+          messageId,
+        }) => {
+          const kb = kbPrefsRef.current;
+          const kbName = kb.kbName.trim();
+          const reqBody = body as Record<string, unknown>;
+          const manualThisTurn = reqBody.useKnowledgeThisMessage === true;
+          const enableKnowledgeBase =
+            kbName.length > 0 &&
+            (kb.attachMode === "always" ||
+              (kb.attachMode === "manual" && manualThisTurn));
+          return {
+            body: {
+              ...body,
+              messages,
+              id,
+              trigger,
+              messageId,
+              locale: localeRef.current,
+              enableKnowledgeBase,
+              knowledgeBaseName: kbName || undefined,
+              ragTopK: kb.topK,
+            },
+          };
+        },
+      }),
+    [skill.slug]
   );
 
   const { messages, sendMessage, stop, status, clearError, setMessages } = useChat({
@@ -138,9 +193,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
   const prevMessageCountRef = useRef(0);
   const prevUserCountRef = useRef(0);
 
-  const displayMessages = restoredMessages.length > 0 && messages.length === 0
-    ? restoredMessages
-    : messages;
+  const displayMessages = messages;
 
   // Auto-save session & extract notes when assistant message completes
   useEffect(() => {
@@ -230,7 +283,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       const cleanText = text
         .replace(/<!--[\s\S]*?-->/g, "")
         .trim();
-      autoReadMessage(cleanText);
+      autoReadMessage(cleanText, locale);
 
       // Parse whiteboard content
       const wbItems = parseWhiteboardTags(text);
@@ -266,7 +319,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
     if (!sessionId) setSessionId(newId);
 
     setMemoryRefreshKey((k) => k + 1);
-  }, [status, messages, skill.slug, sessionId]);
+  }, [status, messages, skill.slug, sessionId, locale]);
 
   // Trigger social content generation (group chat + diary) in background
   const triggerSocialGen = useCallback(async () => {
@@ -304,6 +357,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           tutorTeam,
           sessionSummary: summary,
           storyBackground: getActiveStoryPrompt() || undefined,
+          locale,
         }),
       });
       if (!res.ok) return;
@@ -326,7 +380,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
     } catch {
       // Silently fail — social content is non-critical
     }
-  }, [skill.slug, messages]);
+  }, [skill.slug, messages, locale]);
 
   // Auto-trigger social gen when user seems to be done (5s after last assistant message)
   useEffect(() => {
@@ -360,6 +414,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       {
         body: {
           skillSlug: skill.slug,
+          locale,
           persona: personaRef.current,
           customPrompt: customPromptRef.current,
           model: modelRef.current,
@@ -370,7 +425,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       }
     );
     setMemoryRefreshKey((k) => k + 1);
-  }, [skill.slug, sendMessage]);
+  }, [skill.slug, locale, sendMessage]);
 
   const handleCompareSubmit = useCallback(async (question: string, tutorKeys: string[]) => {
     setCompareLoading(true);
@@ -383,6 +438,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           tutorKeys,
           skillSlug: skill.slug,
           model: modelRef.current,
+          locale,
         }),
       });
       if (!res.ok) throw new Error("Compare failed");
@@ -393,15 +449,12 @@ export function ChatContainer({ skill }: { skill: Skill }) {
     } finally {
       setCompareLoading(false);
     }
-  }, [skill.slug]);
+  }, [skill.slug, locale]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputValue.trim() || !canSend) return;
     if (status === "error") clearError();
-    if (restoredMessages.length > 0 && messages.length === 0) {
-      setRestoredMessages([]);
-    }
 
     // Compare mode: send to compare API instead
     if (compareMode && selectedCompareTutors.length >= 2) {
@@ -417,14 +470,20 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       const ctx = buildCrossTutorContext(tutorKey, skill.slug, allKeys);
       if (ctx) crossTutorMemory = ctx;
     }
+    const kbManual =
+      kbPrefs.attachMode === "manual" && kbPrefs.kbName.trim().length > 0
+        ? useKbThisMessage
+        : false;
     sendMessage(
       { text: inputValue },
       {
         body: {
           skillSlug: skill.slug,
+          locale,
           persona: personaRef.current,
           customPrompt: customPromptRef.current,
           model: modelRef.current,
+          useKnowledgeThisMessage: kbManual,
           ...(tutorKey
             ? { tutorKey, storyContext: getActiveStoryPrompt(), crossTutorMemory }
             : {}),
@@ -432,6 +491,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       }
     );
     setInputValue("");
+    if (kbPrefs.attachMode === "manual") setUseKbThisMessage(false);
   };
 
   const handlePersonaChange = useCallback(
@@ -449,15 +509,13 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       parts: [{ type: "text" as const, text: m.text }],
       createdAt: new Date(session.updatedAt),
     }));
-    setRestoredMessages(restored);
+    prevMessageCountRef.current = restored.length;
+    prevUserCountRef.current = session.messages.filter((m) => m.role === "user").length;
+    setMessages(restored);
     setSessionId(session.id);
-    setMessages([]);
-    prevMessageCountRef.current = 0;
-    prevUserCountRef.current = 0;
   }, [setMessages]);
 
   const handleNewChat = useCallback(() => {
-    setRestoredMessages([]);
     setSessionId(null);
     setMessages([]);
     prevMessageCountRef.current = 0;
@@ -484,13 +542,14 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           classroomMode={classroomMode}
           onToggleClassroom={() => setClassroomMode((v) => !v)}
           onUploadDoc={() => setUploadOpen(true)}
+          onOpenKnowledge={() => setKnowledgeOpen(true)}
           onGenerateSlides={async () => {
             showToast({ message: "Generating slides...", emoji: "📊", duration: 15000 });
             try {
               const res = await fetch("/api/generate/slides", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current }),
+                body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current, locale }),
               });
               if (!res.ok) throw new Error("Failed");
               const data = await res.json();
@@ -516,7 +575,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
               const res = await fetch("/api/generate/simulation", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current }),
+                body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current, locale }),
               });
               if (!res.ok) {
                 const err = await res.json().catch(() => ({}));
@@ -564,6 +623,18 @@ export function ChatContainer({ skill }: { skill: Skill }) {
             stage={teachingStage}
             mood={tutorMood}
             tutorEmoji={getTutorByKey(activeTutor)?.emoji}
+            trailing={
+              <KnowledgeTeachingBar
+                skillSlug={skill.slug}
+                prefs={kbPrefs}
+                onPrefsChange={setKbPrefs}
+                useKbThisMessage={useKbThisMessage}
+                onUseKbThisMessageChange={setUseKbThisMessage}
+                onOpenFullPanel={() => setKnowledgeOpen(true)}
+                fullPanelOpen={knowledgeOpen}
+                inputsDisabled={!canSend || isLoading || compareLoading}
+              />
+            }
           />
         )}
         {!classroomMode && (
@@ -648,6 +719,13 @@ export function ChatContainer({ skill }: { skill: Skill }) {
           stop={stop}
           disabled={!canSend || compareLoading}
           compareMode={compareMode}
+          knowledgeShowManualToggle={
+            kbPrefs.attachMode === "manual" &&
+            kbPrefs.kbName.trim().length > 0 &&
+            (!activeTutor || classroomMode)
+          }
+          useKnowledgeThisMessage={useKbThisMessage}
+          onUseKnowledgeThisMessageChange={setUseKbThisMessage}
           onToggleCompare={() => {
             if (!compareMode) {
               setShowComparePicker(true);
@@ -743,7 +821,7 @@ export function ChatContainer({ skill }: { skill: Skill }) {
                       const res = await fetch("/api/generate/slides", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current }),
+                        body: JSON.stringify({ skillSlug: skill.slug, userModel: modelRef.current, locale }),
                       });
                       if (!res.ok) throw new Error("Failed");
                       const data = await res.json();
@@ -831,6 +909,17 @@ export function ChatContainer({ skill }: { skill: Skill }) {
       )}
 
       {/* Upload document modal */}
+      {knowledgeOpen && (
+        <KnowledgeBasePanel
+          skillSlug={skill.slug}
+          open={knowledgeOpen}
+          onClose={() => setKnowledgeOpen(false)}
+          onPrefsChange={(p) => {
+            setKbPrefs(p);
+          }}
+        />
+      )}
+
       {uploadOpen && (
         <UploadPanel
           model={model}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
 export type TeachingStage =
@@ -21,15 +22,17 @@ export function TeachingProgress({
   stage,
   mood,
   tutorEmoji,
+  trailing,
 }: {
   stage: TeachingStage | null;
   mood: string | null;
   tutorEmoji?: string;
+  trailing?: ReactNode;
 }) {
   const t = useTranslations("teaching");
-  if (!stage) return null;
+  if (!stage && !trailing) return null;
 
-  const currentIndex = STAGES.findIndex((s) => s.key === stage);
+  const currentIndex = stage ? STAGES.findIndex((s) => s.key === stage) : -1;
 
   return (
     <div className="flex items-center gap-2 px-4 py-1.5 border-b border-border/30 bg-card/40">
@@ -42,36 +45,44 @@ export function TeachingProgress({
       )}
 
       {/* Stage progress */}
-      <div className="flex items-center gap-0.5 flex-1 min-w-0">
-        {STAGES.map((s, i) => {
-          const isActive = i === currentIndex;
-          const isPast = i < currentIndex;
-          return (
-            <div key={s.key} className="flex items-center gap-0.5">
-              {i > 0 && (
+      {stage ? (
+        <div className="flex items-center gap-0.5 flex-1 min-w-0">
+          {STAGES.map((s, i) => {
+            const isActive = i === currentIndex;
+            const isPast = i < currentIndex;
+            return (
+              <div key={s.key} className="flex items-center gap-0.5">
+                {i > 0 && (
+                  <div
+                    className={`h-px w-3 sm:w-5 transition-colors ${
+                      isPast ? "bg-purple-400" : "bg-border"
+                    }`}
+                  />
+                )}
                 <div
-                  className={`h-px w-3 sm:w-5 transition-colors ${
-                    isPast ? "bg-purple-400" : "bg-border"
+                  className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] sm:text-xs transition-all whitespace-nowrap ${
+                    isActive
+                      ? "bg-purple-500/20 text-purple-400 font-medium ring-1 ring-purple-500/30"
+                      : isPast
+                        ? "text-purple-400/60"
+                        : "text-muted-foreground/40"
                   }`}
-                />
-              )}
-              <div
-                className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] sm:text-xs transition-all whitespace-nowrap ${
-                  isActive
-                    ? "bg-purple-500/20 text-purple-400 font-medium ring-1 ring-purple-500/30"
-                    : isPast
-                      ? "text-purple-400/60"
-                      : "text-muted-foreground/40"
-                }`}
-                title={t(s.key)}
-              >
-                <span>{s.emoji}</span>
-                <span className="hidden sm:inline">{t(s.key)}</span>
+                  title={t(s.key)}
+                >
+                  <span>{s.emoji}</span>
+                  <span className="hidden sm:inline">{t(s.key)}</span>
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="min-w-0 flex-1" aria-hidden />
+      )}
+
+      {trailing != null && trailing !== false && (
+        <div className="flex shrink-0 items-center gap-1.5 border-l border-border/40 pl-2">{trailing}</div>
+      )}
     </div>
   );
 }

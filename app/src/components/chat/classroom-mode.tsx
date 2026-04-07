@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatarBar } from "./agent-avatar-bar";
@@ -51,6 +51,7 @@ export function ClassroomMode({
   onExit: () => void;
 }) {
   const t = useTranslations("classroom");
+  const locale = useLocale();
   const [messages, setMessages] = useState<ClassroomMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -81,6 +82,7 @@ export function ClassroomMode({
           teacherTutorKey,
           assistantTutorKey,
           userModel: model,
+          locale,
         }),
       });
 
@@ -102,7 +104,7 @@ export function ClassroomMode({
         scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
       }, 100);
     }
-  }, [input, loading, messages, skillSlug, teacherTutorKey, assistantTutorKey, model, t]);
+  }, [input, loading, messages, skillSlug, teacherTutorKey, assistantTutorKey, model, t, locale]);
 
   return (
     <div className="flex flex-1 flex-col min-h-0">

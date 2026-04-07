@@ -21,7 +21,7 @@ export async function middleware(request: NextRequest) {
   const isCN = country === "CN";
 
   // If no locale prefix and detected as China, default to /zh
-  const hasLocalePrefix = /^\/(en|zh|ja)(\/|$)/.test(pathname);
+  const hasLocalePrefix = /^\/(en|zh|ja|pt)(\/|$)/.test(pathname);
   if (!hasLocalePrefix && isCN) {
     const url = request.nextUrl.clone();
     url.pathname = `/zh${pathname}`;

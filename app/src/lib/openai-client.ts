@@ -5,6 +5,9 @@
 
 import { createOpenAI } from "@ai-sdk/openai";
 
+/** Default Chat Completions base URL (official OpenAI API). Override with OPENAI_BASE_URL if needed. */
+export const OPENAI_API_DEFAULT_BASE_URL = "https://api.openai.com/v1";
+
 /**
  * Auto-detect proxy: env vars → Windows system proxy (registry).
  * No manual config needed — automatically picks up system/Clash/V2Ray proxy.
@@ -77,13 +80,15 @@ export function createProxyFetch(): typeof globalThis.fetch | undefined {
 const proxyFetch = createProxyFetch();
 
 /**
- * Create a shared OpenAI-compatible client (via OpenRouter).
- * Uses the same proxy detection as the main chat route.
+ * OpenAI Chat Completions client (official API by default).
+ * Set OPENAI_BASE_URL only if you use another OpenAI-compatible proxy.
  */
 export function getOpenAIClient() {
+  const baseURL =
+    process.env.OPENAI_BASE_URL?.trim() || OPENAI_API_DEFAULT_BASE_URL;
   return createOpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-    baseURL: process.env.OPENAI_BASE_URL,
+    apiKey: process.env.OPENAI_API_KEY?.trim(),
+    baseURL,
     ...(proxyFetch ? { fetch: proxyFetch } : {}),
   });
 }

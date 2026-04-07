@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -24,6 +24,7 @@ export function PBLPanel({
   onClose: () => void;
 }) {
   const t = useTranslations("pbl");
+  const locale = useLocale();
   const [project, setProject] = useState<PBLProject | null>(() => {
     const projects = getPBLProjects(skillSlug);
     return projects[0] || null;
@@ -62,6 +63,7 @@ export function PBLPanel({
           userRole: project.userRole,
           conversationHistory: chatMessages.slice(-8),
           userModel: model,
+          locale,
         }),
       });
 
@@ -93,7 +95,7 @@ export function PBLPanel({
         scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
       }, 100);
     }
-  }, [input, loading, project, skillSlug, model, chatMessages]);
+  }, [input, loading, project, skillSlug, model, chatMessages, locale]);
 
   const handleCompleteMilestone = useCallback(() => {
     if (!project) return;

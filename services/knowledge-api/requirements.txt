@@ -1,0 +1,4 @@
+# Installed on top of DeepTutor/requirements.txt in Docker
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.9

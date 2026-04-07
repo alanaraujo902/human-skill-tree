@@ -19,6 +19,9 @@ const EDGE_VOICES: Record<string, string> = {
   // Japanese voices
   "ja-female": "ja-JP-NanamiNeural",
   "ja-male": "ja-JP-KeitaNeural",
+  // Portuguese (Brazil)
+  "pt-female": "pt-BR-FranciscaNeural",
+  "pt-male": "pt-BR-AntonioNeural",
 };
 
 // Tutor → voice mapping
@@ -39,16 +42,18 @@ function detectLanguage(text: string): string {
   return "en";
 }
 
-function pickVoice(text: string, tutorKey?: string): string {
+function pickVoice(text: string, tutorKey?: string, appLocale?: string): string {
+  const lang = detectLanguage(text);
   if (tutorKey && TUTOR_VOICES[tutorKey]) {
-    // If tutor has assigned voice, use it — but override with language-matched voice for CJK
-    const lang = detectLanguage(text);
     if (lang === "zh") return "zh-CN-XiaoxiaoNeural";
     if (lang === "ja") return "ja-JP-NanamiNeural";
+    if (appLocale === "pt" && lang === "en") return EDGE_VOICES["pt-female"] || "pt-BR-FranciscaNeural";
     return TUTOR_VOICES[tutorKey];
   }
-  const lang = detectLanguage(text);
-  return EDGE_VOICES[`${lang}-female`] || "en-US-JennyNeural";
+  if (lang === "zh") return EDGE_VOICES["zh-female"] || "zh-CN-XiaoxiaoNeural";
+  if (lang === "ja") return EDGE_VOICES["ja-female"] || "ja-JP-NanamiNeural";
+  if (appLocale === "pt") return EDGE_VOICES["pt-female"] || "pt-BR-FranciscaNeural";
+  return EDGE_VOICES["en-female"] || "en-US-JennyNeural";
 }
 
 /**
@@ -84,10 +89,11 @@ async function edgeTTS(text: string, voice: string): Promise<ArrayBuffer | null>
 
 export async function POST(req: Request) {
   const body = await req.json();
-  const { text, voice, tutorKey }: {
+  const { text, voice, tutorKey, locale: appLocale }: {
     text: string;
     voice?: string;
     tutorKey?: string;
+    locale?: string;
   } = body;
 
   if (!text || text.length === 0) {
@@ -131,10 +137,12 @@ export async function POST(req: Request) {
 
   // Strategy 2: Return a signal for client to use Web Speech API
   // Send back the voice config so client can use browser TTS
-  const selectedVoice = pickVoice(trimmedText, tutorKey);
+  const selectedVoice = pickVoice(trimmedText, tutorKey, appLocale);
+  const detected = detectLanguage(trimmedText);
+  const langHint = appLocale === "pt" && detected === "en" ? "pt" : detected;
   return Response.json({
     fallback: "webspeech",
     voice: selectedVoice,
-    lang: detectLanguage(trimmedText),
+    lang: langHint,
   }, { status: 200 });
 }

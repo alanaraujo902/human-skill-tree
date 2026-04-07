@@ -12,7 +12,7 @@ Activate this skill when the user:
 - Mentions building a SaaS, AI tool, or web product
 - Says "I want to build something like [product]" or "I have an idea for an app"
 - Asks about Vercel, Supabase, payment integration, or i18n setup
-- Wants to add AI chat/features to their web app (OpenRouter, Vercel AI SDK)
+- Wants to add AI chat/features to their web app (OpenAI API, Vercel AI SDK)
 - Asks about making their site accessible in China without ICP filing
 - Says "I'm a solo developer" or "independent developer" or "indie hacker"
 - Wants to add a subscription/payment system (LemonSqueezy, Stripe, 爱发电)
@@ -75,9 +75,9 @@ npx vercel                                  # First deploy (blank app)
 
 **Environment variables template** (.env.local.example):
 ```bash
-# AI (OpenRouter - one key for 18+ models)
-OPENAI_API_KEY=sk-or-v1-xxxx
-OPENAI_BASE_URL=https://openrouter.ai/api/v1
+# AI (OpenAI Chat Completions — optional OPENAI_BASE_URL for compatible proxies)
+OPENAI_API_KEY=sk-proj-xxxx
+# Omit OPENAI_BASE_URL to use https://api.openai.com/v1
 
 # Supabase (add when needed in Phase 3-4)
 NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
@@ -142,22 +142,19 @@ import { createOpenAI } from "@ai-sdk/openai";
 
 const openai = createOpenAI({
   apiKey: process.env.OPENAI_API_KEY,
-  baseURL: process.env.OPENAI_BASE_URL,
-  compatibility: "compatible",  // CRITICAL for OpenRouter
+  baseURL: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1",
 });
 
 export async function POST(request: Request) {
   const { messages, model } = await request.json();
 
   const result = streamText({
-    model: openai.chatModel(model || "deepseek/deepseek-chat-v3-0324"),
-    // ↑ MUST use .chatModel() not openai() directly
-    // openai() defaults to Responses API which OpenRouter doesn't support
+    model: openai.chat(model || "gpt-4o-mini"),
     messages,
     system: "Your system prompt here",
   });
 
-  return result.toDataStreamResponse();
+  return result.toUIMessageStreamResponse();
 }
 ```
 
@@ -172,9 +169,9 @@ const { messages, input, handleInputChange, handleSubmit, isLoading, stop } = us
 ```
 
 **Critical AI integration lessons:**
-1. `openai.chatModel(id)` NOT `openai(id)` — the latter uses Responses API, fails on OpenRouter
-2. `compatibility: "compatible"` is required for OpenRouter
-3. OpenRouter gives you 18+ models with one API key — offer model switching to users
+1. Use `openai.chat(modelId)` with the Chat Completions–compatible client from `@ai-sdk/openai`.
+2. Default `baseURL` to `https://api.openai.com/v1` when unset; override only for other OpenAI-compatible gateways.
+3. Model IDs must match the provider (e.g. OpenAI: `gpt-4o-mini`, not `provider/model` slugs from aggregators).
 4. For structured output without JSON mode: embed data in HTML comments `<!--KP: concept1 | concept2-->` and parse client-side
 
 #### Data Storage (MVP: localStorage)
@@ -647,7 +644,7 @@ Cost: $0. China users access via Cloudflare's edge network.
 - Supabase Auth: https://supabase.com/docs/guides/auth
 - Supabase SSR: https://supabase.com/docs/guides/auth/server-side
 - next-intl: https://next-intl.dev/docs
-- OpenRouter API: https://openrouter.ai/docs
+- OpenAI API: https://platform.openai.com/docs
 - LemonSqueezy Webhooks: https://docs.lemonsqueezy.com/api/webhooks
 - Cloudflare DNS Proxy: https://developers.cloudflare.com/dns/manage-dns-records/reference/proxied-dns-records/
 - shadcn/ui: https://ui.shadcn.com

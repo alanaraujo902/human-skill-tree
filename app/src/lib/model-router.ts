@@ -1,16 +1,18 @@
 /**
  * Model Router — automatically routes tasks to appropriate models.
  * Users only pick one model (for Teaching). Generation and Code tasks
- * are auto-routed to cost-effective models based on the user's plan.
+ * are auto-routed to cost-effective OpenAI models based on the user's plan.
  */
+
+import { DEFAULT_MODEL } from "./models";
 
 export type TaskCategory = "teaching" | "generation" | "code";
 
 const PLAN_DEFAULTS: Record<string, { generation: string; code: string }> = {
-  free:  { generation: "deepseek/deepseek-v3.2", code: "deepseek/deepseek-v3.2" },
-  basic: { generation: "qwen/qwen3.5-plus-02-15", code: "openai/gpt-5.2-chat" },
-  pro:   { generation: "openai/gpt-5.2-chat", code: "openai/gpt-5.3-codex" },
-  admin: { generation: "openai/gpt-5.2-chat", code: "openai/gpt-5.3-codex" },
+  free: { generation: DEFAULT_MODEL, code: DEFAULT_MODEL },
+  basic: { generation: "gpt-4o", code: "gpt-5-mini" },
+  pro: { generation: "gpt-5", code: "o3-mini" },
+  admin: { generation: "gpt-5", code: "o3-mini" },
 };
 
 /**
@@ -49,7 +51,7 @@ export function getDefaultModelForCategory(
   plan: string = "free"
 ): string {
   if (category === "teaching") {
-    return "deepseek/deepseek-v3.2";
+    return DEFAULT_MODEL;
   }
   const planDefaults = PLAN_DEFAULTS[plan] || PLAN_DEFAULTS.free;
   return planDefaults[category];

@@ -6,12 +6,15 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
+import { DEFAULT_MODEL } from "@/lib/models";
+import { normalizeLocale, outlineLanguageRule } from "@/lib/ai-locale-prompt";
 
 export async function POST(req: Request) {
   const formData = await req.formData();
   const file = formData.get("file") as File;
   const userModel = formData.get("userModel") as string | null;
   const plan = (formData.get("plan") as string) || "free";
+  const locale = normalizeLocale(formData.get("locale") as string | null);
 
   if (!file) {
     return Response.json({ error: "No file provided" }, { status: 400 });
@@ -26,7 +29,7 @@ export async function POST(req: Request) {
       // PDF parsing
       const buffer = Buffer.from(await file.arrayBuffer());
       try {
-        const pdfParse = require("pdf-parse");
+        const pdfParse = require("pdf-parse/lib/pdf-parse");
         const data = await pdfParse(buffer);
         textContent = data.text;
       } catch {
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
   // Truncate for context window limits
   const truncated = textContent.slice(0, 8000);
 
-  const model = resolveModel("generation", userModel || "deepseek/deepseek-v3.2", plan);
+  const model = resolveModel("generation", userModel || DEFAULT_MODEL, plan);
 
   try {
     const result = await generateText({
@@ -83,7 +86,7 @@ Respond ONLY with valid JSON (no markdown):
   "suggestedKPs": ["knowledge point 1", "knowledge point 2"]
 }
 
-Use the same language as the document content.`,
+${outlineLanguageRule(locale)}`,
       maxOutputTokens: 2000,
     });
 

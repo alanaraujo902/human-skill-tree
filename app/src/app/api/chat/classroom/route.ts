@@ -8,6 +8,7 @@ import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
 import { getSkillBySlug } from "@/lib/skills";
+import { normalizeLocale, responseLanguageShortInstruction } from "@/lib/ai-locale-prompt";
 import { getTutorByKey, buildTutorPrompt } from "@/lib/tutors";
 
 interface ClassroomMessage {
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
     assistantTutorKey,
     userModel,
     plan = "free",
+    locale: rawLocale,
   }: {
     skillSlug: string;
     userMessage: string;
@@ -35,9 +37,12 @@ export async function POST(req: Request) {
     assistantTutorKey?: string;
     userModel: string;
     plan?: string;
+    locale?: string;
   } = body;
 
-  const skill = getSkillBySlug(skillSlug);
+  const locale = normalizeLocale(rawLocale);
+  const skill = getSkillBySlug(skillSlug, locale);
+  const langLine = responseLanguageShortInstruction(locale);
   if (!skill) {
     return new Response("Skill not found", { status: 404 });
   }
@@ -64,7 +69,7 @@ export async function POST(req: Request) {
     const teacherPrompt = teacher ? buildTutorPrompt(teacher) : "";
     const teacherResult = await generateText({
       model: openai.chat(teachingModel),
-      system: `${teacherPrompt}\n\nYou are the LEAD TEACHER in a classroom discussion about: ${skillContext}\n\nKeep responses focused (under 200 words). Address the student directly. Use the same language as the student.`,
+      system: `${teacherPrompt}\n\nYou are the LEAD TEACHER in a classroom discussion about: ${skillContext}\n\nKeep responses focused (under 200 words). Address the student directly. ${langLine}`,
       prompt: `Previous discussion:\n${contextStr}\n\nStudent says: ${userMessage}\n\nRespond as the teacher:`,
       maxOutputTokens: 500,
     });
@@ -84,7 +89,7 @@ export async function POST(req: Request) {
     try {
       const studentAResult = await generateText({
         model: openai.chat(genModel),
-        system: `You are MIA 🙋, a curious student in a classroom. You ask "why" and "how" questions or share your own confusion. Keep it to 1-2 sentences. Use the same language as the conversation.`,
+        system: `You are MIA 🙋, a curious student in a classroom. You ask "why" and "how" questions or share your own confusion. Keep it to 1-2 sentences. ${langLine}`,
         prompt: `Topic: ${skill.title}\nTeacher just said: ${agentResponses[0]?.content || ""}\n\nReact briefly as a curious student:`,
         maxOutputTokens: 150,
       });
@@ -105,7 +110,7 @@ export async function POST(req: Request) {
     try {
       const assistantResult = await generateText({
         model: openai.chat(teachingModel),
-        system: `You are ${assistant.name}, a teaching assistant. Add a complementary perspective or example in 1-2 sentences. Don't repeat what the teacher said. Use the same language as the conversation.`,
+        system: `You are ${assistant.name}, a teaching assistant. Add a complementary perspective or example in 1-2 sentences. Don't repeat what the teacher said. ${langLine}`,
         prompt: `Teacher (${teacher?.name}) said: ${agentResponses[0]?.content || ""}\nStudent asked: ${userMessage}\n\nAdd your perspective:`,
         maxOutputTokens: 200,
       });
@@ -126,7 +131,7 @@ export async function POST(req: Request) {
     try {
       const studentBResult = await generateText({
         model: openai.chat(genModel),
-        system: `You are ALEX 🤓, a studious student who likes to fact-check or add nuances. Keep it to 1-2 sentences. Use the same language as the conversation.`,
+        system: `You are ALEX 🤓, a studious student who likes to fact-check or add nuances. Keep it to 1-2 sentences. ${langLine}`,
         prompt: `Topic: ${skill.title}\nDiscussion so far: ${agentResponses.map((r) => `${r.name}: ${r.content}`).join("\n")}\n\nAdd a brief observation or question:`,
         maxOutputTokens: 150,
       });

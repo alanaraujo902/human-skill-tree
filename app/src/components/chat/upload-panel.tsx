@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 
 interface CourseOutlineSection {
   section: string;
@@ -27,6 +27,7 @@ export function UploadPanel({
   onClose: () => void;
 }) {
   const t = useTranslations("upload");
+  const locale = useLocale();
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -42,6 +43,7 @@ export function UploadPanel({
     const formData = new FormData();
     formData.append("file", file);
     formData.append("userModel", model);
+    formData.append("locale", locale);
 
     try {
       setProgress(30);
@@ -65,7 +67,7 @@ export function UploadPanel({
     } finally {
       setLoading(false);
     }
-  }, [model, onCourseGenerated]);
+  }, [model, locale, onCourseGenerated]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();

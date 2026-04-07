@@ -6,7 +6,9 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
 import { resolveModel } from "@/lib/model-router";
+import { DEFAULT_MODEL } from "@/lib/models";
 import { getSkillBySlug } from "@/lib/skills";
+import { normalizeLocale, responseLanguageShortInstruction } from "@/lib/ai-locale-prompt";
 
 export async function POST(req: Request) {
   const body = await req.json();
@@ -20,6 +22,7 @@ export async function POST(req: Request) {
     conversationHistory = [],
     userModel,
     plan = "free",
+    locale: rawLocale,
   }: {
     skillSlug: string;
     userMessage: string;
@@ -30,14 +33,16 @@ export async function POST(req: Request) {
     conversationHistory: Array<{ role: string; content: string }>;
     userModel?: string;
     plan?: string;
+    locale?: string;
   } = body;
 
-  const skill = getSkillBySlug(skillSlug);
+  const locale = normalizeLocale(rawLocale);
+  const skill = getSkillBySlug(skillSlug, locale);
   if (!skill) {
     return new Response("Skill not found", { status: 404 });
   }
 
-  const model = resolveModel("teaching", userModel || "deepseek/deepseek-v3.2", plan);
+  const model = resolveModel("teaching", userModel || DEFAULT_MODEL, plan);
 
   const milestonesStr = milestones
     .map((m, i) => `${i === currentMilestone ? "→ " : "  "}${i + 1}. [${m.status.toUpperCase()}] ${m.title}: ${m.description}`)
@@ -65,7 +70,7 @@ Your approach:
 - Provide actionable advice, not just theory
 - When a milestone's deliverable seems complete, tell the student they can mark it as done
 - Use <!--PBL_MILESTONE_COMPLETE: ${currentMilestone}--> tag when the current milestone is clearly finished
-- Use the same language as the student
+- ${responseLanguageShortInstruction(locale)}
 - Keep responses focused (under 300 words)`;
 
   try {

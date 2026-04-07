@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 
 export interface ExerciseData {
   type: "choice" | "trueFalse" | "fillBlank" | "shortAnswer";
@@ -18,6 +18,7 @@ export function ExerciseCard({
   onAnswer: (answer: string | number, correct: boolean) => void;
 }) {
   const t = useTranslations("exercise");
+  const locale = useLocale();
   const [selected, setSelected] = useState<number | null>(null);
   const [fillText, setFillText] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -52,6 +53,7 @@ export function ExerciseCard({
             question: exercise.question,
             expectedAnswer: exercise.answer,
             studentAnswer: fillText.trim(),
+            locale,
           }),
         });
         if (res.ok) {

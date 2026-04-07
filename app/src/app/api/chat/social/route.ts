@@ -1,6 +1,8 @@
 import { generateText } from "ai";
 import { openai } from "@/lib/openai-client";
+import { normalizeLocale, socialLanguageInstruction } from "@/lib/ai-locale-prompt";
 import { resolveModel } from "@/lib/model-router";
+import { DEFAULT_MODEL } from "@/lib/models";
 
 interface TutorInfo {
   key: string;
@@ -16,19 +18,22 @@ export async function POST(req: Request) {
     tutorTeam,
     sessionSummary,
     storyBackground,
+    locale: rawLocale,
   }: {
     skillSlug: string;
     tutorTeam: TutorInfo[];
     sessionSummary: string;
     storyBackground?: string;
+    locale?: string;
   } = body;
+  const locale = normalizeLocale(rawLocale);
 
   if (!skillSlug || !tutorTeam || tutorTeam.length === 0 || !sessionSummary) {
     return Response.json({ error: "Missing required fields" }, { status: 400 });
   }
 
   // Use a cheap/fast model via model router
-  const socialModel = resolveModel("generation", "deepseek/deepseek-v3.2", "free");
+  const socialModel = resolveModel("generation", DEFAULT_MODEL, "free");
 
   const tutorDescriptions = tutorTeam
     .map((t) => `- ${t.name} (${t.emoji}): ${t.personality.slice(0, 80)}`)
@@ -63,7 +68,7 @@ Respond ONLY with valid JSON, no markdown code blocks:
   }
 }
 
-Use the same language as the session summary. If the summary is in Chinese, write in Chinese.`;
+${socialLanguageInstruction(locale)}`;
 
   try {
     const result = await generateText({

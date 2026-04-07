@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Translate all skills from English to Chinese (zh) and Japanese (ja)
- * Uses the OpenRouter API configured in .env.local
+ * Uses the OpenAI API (or OPENAI_BASE_URL) configured in .env.local
  *
  * Usage: node scripts/translate-skills.mjs [--lang zh|ja] [--start N] [--count N] [--model MODEL]
  */
@@ -23,14 +23,14 @@ for (const line of envContent.split(/\r?\n/)) {
 }
 
 const API_KEY = env.OPENAI_API_KEY;
-const BASE_URL = env.OPENAI_BASE_URL || "https://openrouter.ai/api/v1";
+const BASE_URL = env.OPENAI_BASE_URL || "https://api.openai.com/v1";
 
 // Parse CLI args
 const args = process.argv.slice(2);
 let targetLang = "zh";
 let startIdx = 0;
 let count = 999;
-let MODEL = "google/gemini-2.0-flash-001"; // Fast & cheap default
+let MODEL = "gpt-4o-mini"; // Fast & cheap default (OpenAI API)
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--lang" && args[i + 1]) targetLang = args[++i];

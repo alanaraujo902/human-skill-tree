@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { routing } from "@/i18n/routing";
 import { getSkillBySlug, getAllSlugs } from "@/lib/skills";
 import { SkillHeader } from "@/components/skill-detail/skill-header";
 import { SkillSections } from "@/components/skill-detail/skill-sections";
@@ -7,9 +8,8 @@ import { BackToTreeLink } from "@/components/skill-detail/back-to-tree-link";
 
 export function generateStaticParams() {
   const slugs = getAllSlugs();
-  const locales = ["en", "zh", "ja"];
   return slugs.flatMap((slug) =>
-    locales.map((locale) => ({ slug, locale }))
+    routing.locales.map((locale) => ({ slug, locale }))
   );
 }
 

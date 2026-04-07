@@ -1,8 +1,8 @@
 "use client";
 
+import { useRef, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 export function ChatInput({
   input,
@@ -13,6 +13,9 @@ export function ChatInput({
   disabled,
   compareMode,
   onToggleCompare,
+  knowledgeShowManualToggle,
+  useKnowledgeThisMessage,
+  onUseKnowledgeThisMessageChange,
 }: {
   input: string;
   onInputChange: (value: string) => void;
@@ -22,15 +25,50 @@ export function ChatInput({
   disabled?: boolean;
   compareMode?: boolean;
   onToggleCompare?: () => void;
+  knowledgeShowManualToggle?: boolean;
+  useKnowledgeThisMessage?: boolean;
+  onUseKnowledgeThisMessageChange?: (value: boolean) => void;
 }) {
   const t = useTranslations("chat");
   const tCompare = useTranslations("compare");
+  const tKnowledge = useTranslations("knowledge");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    }
+  }, [input]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!disabled && !isLoading && input.trim()) {
+        onSubmit(e as unknown as React.FormEvent);
+      }
+    }
+  };
 
   return (
     <form
       onSubmit={onSubmit}
       className="border-t border-border bg-card/80 p-4 backdrop-blur-sm"
     >
+      {knowledgeShowManualToggle && onUseKnowledgeThisMessageChange && !compareMode && (
+        <div className="mx-auto mb-2 flex max-w-2xl">
+          <label className="flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={Boolean(useKnowledgeThisMessage)}
+              onChange={(e) => onUseKnowledgeThisMessageChange(e.target.checked)}
+              disabled={disabled || isLoading}
+            />
+            <span>{tKnowledge("useKbThisMessage")}</span>
+          </label>
+        </div>
+      )}
       <div className="mx-auto flex max-w-2xl gap-2">
         {onToggleCompare && (
           <button
@@ -48,12 +86,16 @@ export function ChatInput({
             </svg>
           </button>
         )}
-        <Input
+        <textarea
+          ref={textareaRef}
           value={input}
           onChange={(e) => onInputChange(e.target.value)}
+          onKeyDown={handleKeyDown}
           placeholder={compareMode ? tCompare("comparePlaceholder") : t("placeholder")}
-          className="flex-1 bg-secondary border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-purple-500"
+          className="flex-1 resize-none overflow-hidden rounded-md border border-border bg-secondary px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-500 disabled:opacity-50"
+          style={{ minHeight: "38px", maxHeight: "200px" }}
           disabled={disabled || isLoading}
+          rows={1}
         />
         {isLoading ? (
           <Button

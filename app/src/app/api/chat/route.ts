@@ -23,9 +23,11 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000);
 
-import { createOpenAI } from "@ai-sdk/openai";
 import { streamText, convertToModelMessages, UIMessage } from "ai";
+import { knowledgeApiSearch } from "@/lib/knowledge-api-server";
+import { openai } from "@/lib/openai-client";
 import { getSkillBySlug } from "@/lib/skills";
+import { normalizeLocale, responseLanguageSystemLines } from "@/lib/ai-locale-prompt";
 import { getPersonaPrompt } from "@/lib/personas";
 import {
   getTutorByKey,
@@ -45,13 +47,27 @@ const PLAN_LIMITS: Record<string, number> = {
 };
 
 // Model access by plan — uses definitions from models.ts
-import { getAccessibleModelIds } from "@/lib/models";
+import { DEFAULT_MODEL, getAccessibleModelIds } from "@/lib/models";
 
 // Admin emails (bypass all limits)
 const ADMIN_EMAILS = (process.env.NEXT_PUBLIC_ADMIN_EMAILS ?? "")
   .split(",")
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
+
+function getLastUserText(messages: UIMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role !== "user") continue;
+    const text = m.parts
+      .filter((p): p is { type: "text"; text: string } => p.type === "text")
+      .map((p) => p.text)
+      .join("");
+    const s = text.trim();
+    if (s) return s;
+  }
+  return null;
+}
 
 async function getAuthUser() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -79,87 +95,24 @@ async function getAuthUser() {
   }
 }
 
-/**
- * Auto-detect proxy: env vars → Windows system proxy (registry)
- * No manual config needed — automatically picks up system/Clash/V2Ray proxy.
- */
-function detectProxyUrl(): string | null {
-  // 1. Check environment variables (set by some proxy tools or manually)
-  const envProxy =
-    process.env.HTTPS_PROXY ||
-    process.env.HTTP_PROXY ||
-    process.env.ALL_PROXY ||
-    process.env.https_proxy ||
-    process.env.http_proxy ||
-    process.env.all_proxy;
-  if (envProxy) return envProxy;
-
-  // 2. On Windows, read system proxy from registry
-  if (process.platform === "win32") {
-    try {
-      const { execSync } = require("child_process");
-      const regOutput = execSync(
-        'reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyEnable',
-        { encoding: "utf-8", timeout: 3000 }
-      );
-      const enableMatch = regOutput.match(/ProxyEnable\s+REG_DWORD\s+0x(\d+)/);
-      if (enableMatch && parseInt(enableMatch[1], 16) === 1) {
-        const serverOutput = execSync(
-          'reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings" /v ProxyServer',
-          { encoding: "utf-8", timeout: 3000 }
-        );
-        const serverMatch = serverOutput.match(/ProxyServer\s+REG_SZ\s+(.+)/);
-        if (serverMatch) {
-          let server = serverMatch[1].trim();
-          // Handle format "http=host:port;https=host:port" → pick https or first
-          if (server.includes("=")) {
-            const parts = server.split(";");
-            const httpsPart = parts.find((p: string) => p.startsWith("https="));
-            const httpPart = parts.find((p: string) => p.startsWith("http="));
-            server = (httpsPart || httpPart || parts[0]).split("=")[1];
-          }
-          if (!server.startsWith("http")) server = `http://${server}`;
-          console.log(`[Proxy] Auto-detected system proxy: ${server}`);
-          return server;
-        }
-      }
-    } catch {
-      // Registry read failed, continue without proxy
-    }
-  }
-
-  return null;
-}
-
-function createProxyFetch(): typeof globalThis.fetch | undefined {
-  const proxyUrl = detectProxyUrl();
-  if (!proxyUrl) return undefined;
-
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { ProxyAgent } = require("undici");
-    const dispatcher = new ProxyAgent(proxyUrl);
-    return ((url: string | URL | Request, init?: RequestInit) => {
-      return globalThis.fetch(url, { ...init, dispatcher } as RequestInit);
-    }) as typeof globalThis.fetch;
-  } catch {
-    console.warn("[Proxy] undici not available, proxy ignored");
-    return undefined;
-  }
-}
-
-const proxyFetch = createProxyFetch();
-
-const openai = createOpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  baseURL: process.env.OPENAI_BASE_URL,
-  ...(proxyFetch ? { fetch: proxyFetch } : {}),
-});
-
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown";
   if (!checkRateLimit(ip)) {
     return new Response("Too many requests. Please wait a moment.", { status: 429 });
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    console.error(
+      "[chat] OPENAI_API_KEY is missing. Use app/.env.local (not the repo root) and restart `npm run dev`."
+    );
+    return new Response(
+      JSON.stringify({
+        error:
+          "AI API key is not configured. Set OPENAI_API_KEY in app/.env.local (same folder as package.json), then restart the dev server.",
+      }),
+      { status: 503, headers: { "Content-Type": "application/json" } }
+    );
   }
 
   // Auth & usage check (only when Supabase is configured)
@@ -263,8 +216,17 @@ export async function POST(req: Request) {
   const tutorKey: string | undefined = body.tutorKey;
   const storyContext: string | undefined = body.storyContext;
   const crossTutorMemory: string | undefined = body.crossTutorMemory;
+  const locale = normalizeLocale(body.locale);
+  // True = run vector retrieval for this turn. Client sets this from attach mode (off / always / manual + checkbox).
+  const enableKnowledgeBase =
+    Boolean(body.enableKnowledgeBase) || Boolean(body.retrieveKnowledgeThisTurn);
+  const knowledgeBaseName =
+    typeof body.knowledgeBaseName === "string" ? body.knowledgeBaseName.trim() : "";
+  let ragTopK = Number(body.ragTopK);
+  if (!Number.isFinite(ragTopK)) ragTopK = 5;
+  ragTopK = Math.min(50, Math.max(1, Math.floor(ragTopK)));
 
-  const skill = getSkillBySlug(skillSlug);
+  const skill = getSkillBySlug(skillSlug, locale);
   if (!skill) {
     return new Response("Skill not found", { status: 404 });
   }
@@ -311,6 +273,38 @@ export async function POST(req: Request) {
     }
   }
 
+  if (enableKnowledgeBase && knowledgeBaseName && process.env.KNOWLEDGE_API_URL?.trim()) {
+    const lastQ = getLastUserText(messages);
+    if (lastQ) {
+      try {
+        const ctx = await knowledgeApiSearch(lastQ, knowledgeBaseName, ragTopK);
+        if (ctx?.ok && ctx.content) {
+          parts.push("## Retrieved knowledge (source of truth)");
+          parts.push(
+            "The following excerpts come from the configured knowledge base. Prefer them when they conflict with general knowledge."
+          );
+          parts.push(`[Knowledge Base: ${knowledgeBaseName}]`);
+          parts.push(ctx.content);
+          if (ctx.truncated) {
+            parts.push("(Retrieval context was truncated for length.)");
+          }
+          parts.push("");
+        } else if (ctx && !ctx.ok) {
+          parts.push("## Knowledge base retrieval");
+          parts.push(
+            `Retrieval from "${knowledgeBaseName}" failed (HTTP ${ctx.status}). ${ctx.message}`
+          );
+          parts.push(
+            "Do not assume access to that knowledge base; answer from general knowledge and say the attached base was unavailable if relevant."
+          );
+          parts.push("");
+        }
+      } catch (e) {
+        console.error("[chat] knowledge retrieval failed", e);
+      }
+    }
+  }
+
   // [Layer 5] Skill content
   if (!tutor) {
     parts.push(`You are an AI tutor for the skill: "${skill.title}".`);
@@ -324,7 +318,7 @@ export async function POST(req: Request) {
   parts.push("## Instructions");
   parts.push(skill.instructions);
   parts.push("");
-  parts.push("Respond in the same language the user uses. If the user writes in Chinese, respond in Chinese. If in English, respond in English.");
+  parts.push(...responseLanguageSystemLines(locale));
   parts.push("Use Markdown formatting in your responses for better readability.");
   parts.push("");
 
@@ -393,7 +387,9 @@ export async function POST(req: Request) {
   const modelMessages = await convertToModelMessages(messages);
 
   const result = streamText({
-    model: openai.chat(requestModel || process.env.OPENAI_MODEL || "deepseek/deepseek-chat-v3-0324"),
+    model: openai.chat(
+      requestModel || process.env.OPENAI_MODEL?.trim() || DEFAULT_MODEL
+    ),
     system: systemPrompt,
     messages: modelMessages,
   });

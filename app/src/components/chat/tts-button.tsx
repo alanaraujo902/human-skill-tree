@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 
 // Global auto-read state (shared across all TTS buttons)
 const AUTO_READ_KEY = "tts-auto-read";
@@ -75,7 +75,11 @@ function cleanTextForSpeech(text: string): string {
 }
 
 /** Speak text using browser Web Speech API */
-function speakWebSpeech(text: string, onEnd?: () => void): SpeechSynthesisUtterance | null {
+function speakWebSpeech(
+  text: string,
+  onEnd?: () => void,
+  appLocale?: string
+): SpeechSynthesisUtterance | null {
   if (typeof speechSynthesis === "undefined") return null;
 
   // Cancel any ongoing speech
@@ -89,22 +93,28 @@ function speakWebSpeech(text: string, onEnd?: () => void): SpeechSynthesisUttera
   // Detect language and pick voice
   const voices = speechSynthesis.getVoices();
   const cjkRatio = (cleanedText.match(/[\u4e00-\u9fff\u3040-\u30ff]/g) || []).length / cleanedText.length;
-  const lang = cjkRatio > 0.1 ? "zh" : "en";
+  let lang: "zh" | "en" | "pt" = cjkRatio > 0.1 ? "zh" : "en";
+  if (appLocale === "pt" && lang === "en") lang = "pt";
 
   // Prefer Microsoft Neural voices (much more natural than standard ones)
   const preferred = voices.find((v) =>
     lang === "zh"
       ? v.lang.startsWith("zh") && v.name.includes("Xiaoxiao")
-      : v.lang.startsWith("en") && v.name.includes("Zira")
+      : lang === "pt"
+        ? v.lang.startsWith("pt") && (v.name.includes("Maria") || v.name.includes("Microsoft"))
+        : v.lang.startsWith("en") && v.name.includes("Zira")
   ) || voices.find((v) =>
     lang === "zh"
       ? v.lang.startsWith("zh") && v.name.includes("Microsoft")
-      : v.lang.startsWith("en") && v.name.includes("Microsoft")
+      : lang === "pt"
+        ? v.lang.startsWith("pt") && v.name.includes("Microsoft")
+        : v.lang.startsWith("en") && v.name.includes("Microsoft")
   ) || voices.find((v) =>
     v.lang.startsWith(lang) && v.name.includes("Google")
-  ) || voices.find((v) => v.lang.startsWith(lang)) || voices[0];
+  ) || voices.find((v) => v.lang.startsWith(lang === "pt" ? "pt" : lang)) || voices[0];
 
   if (preferred) utterance.voice = preferred;
+  if (lang === "pt") utterance.lang = "pt-BR";
   // Slightly slower rate sounds more natural
   utterance.rate = 0.95;
   utterance.pitch = 1.0;
@@ -123,6 +133,7 @@ export function TTSButton({
   text: string;
   tutorKey?: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations("tts");
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -153,7 +164,7 @@ export function TTSButton({
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text.slice(0, 4096), tutorKey }),
+        body: JSON.stringify({ text: text.slice(0, 4096), tutorKey, locale }),
       });
 
       if (res.ok) {
@@ -179,23 +190,23 @@ export function TTSButton({
         // Got JSON fallback — use Web Speech API
         const data = await res.json();
         if (data.fallback === "webspeech") {
-          speakWebSpeech(text.slice(0, 4096), () => setPlaying(false));
+          speakWebSpeech(text.slice(0, 4096), () => setPlaying(false), locale);
           setPlaying(true);
           return;
         }
       }
 
       // Direct fallback to Web Speech
-      speakWebSpeech(text.slice(0, 4096), () => setPlaying(false));
+      speakWebSpeech(text.slice(0, 4096), () => setPlaying(false), locale);
       setPlaying(true);
     } catch {
       // Last resort: Web Speech API
-      speakWebSpeech(text.slice(0, 4096), () => setPlaying(false));
+      speakWebSpeech(text.slice(0, 4096), () => setPlaying(false), locale);
       setPlaying(true);
     } finally {
       setLoading(false);
     }
-  }, [text, tutorKey, playing, stopAll]);
+  }, [text, tutorKey, locale, playing, stopAll]);
 
   return (
     <button
@@ -271,8 +282,8 @@ export function AutoReadToggle() {
 /**
  * Call this when a new AI message arrives to auto-read it.
  */
-export function autoReadMessage(text: string) {
+export function autoReadMessage(text: string, appLocale?: string) {
   if (!getAutoRead()) return;
   if (!text.trim()) return;
-  speakWebSpeech(text.slice(0, 4096));
+  speakWebSpeech(text.slice(0, 4096), undefined, appLocale);
 }
